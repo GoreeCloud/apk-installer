@@ -14,10 +14,13 @@ No dates or release versions are set. The milestone names are unchanged from the
 
 ## Next steps
 
-1. Get every check passing in this repository. The last recorded run before the move failed in the main installer job.
-2. Find out why Play Protect blocked the debug build. No APK is shared before that.
-3. Approve the signature verifier and connect it to the app.
-4. Install a split APK set on an emulator, with a refusal test for each bad set.
+1. Find out why Play Protect blocked the debug build. No APK is shared before that.
+2. Approve the signature verifier and connect it to the app.
+3. Install a split APK set on an emulator, with a refusal test for each bad set.
+
+## Watch
+
+The emulator install job failed on December 12, 2026, before the move, and passed on December 24 with the same app code. The cause of the failure was not found, so it may come back.
 
 ## Release gates
 

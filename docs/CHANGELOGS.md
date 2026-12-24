@@ -9,6 +9,7 @@ No version has been released.
 - Added a `build` check for script tests, unit tests, builds, lint and the APK permission check. The two emulator jobs are kept.
 - Added a README, contributor instructions and the required documents.
 - The app's own code is unchanged from the last recovered commit.
+- Every check passed in the [first run in this repository](https://github.com/GoreeCloud/apk-installer/actions/runs/51594348372).
 
 ## Before the move
 
