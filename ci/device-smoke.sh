@@ -63,15 +63,19 @@ done
 "${adb_target[@]}" install -t "$bundle/test.apk"
 "${adb_target[@]}" shell appops set --user 0 "$pkg" REQUEST_INSTALL_PACKAGES deny
 event_evidence before-instrumentation
-if ! "${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.InstallerDeviceTest,com.goreecloud.apkinstaller.FocusDiagnosticsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/results.txt"; then
+if ! "${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.InstallerDeviceTest#inboundIntentsAcceptOneGrantedContentUriOnly,com.goreecloud.apkinstaller.InstallerDeviceTest#systemHeldConfirmationTicketCanBeFoundAndCancelled,com.goreecloud.apkinstaller.InstallerDeviceTest#syntheticApkPermissionDenialCancelAndInstall,com.goreecloud.apkinstaller.InstallerDeviceTest#archiveInventoryNeverCreatesInstallSession,com.goreecloud.apkinstaller.FocusDiagnosticsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/results.txt"; then
   event_evidence instrumentation-command-failed
   exit 1
 fi
 event_evidence after-instrumentation
-grep -q 'OK (9 tests)' "$work/results.txt"
+grep -q 'OK (8 tests)' "$work/results.txt"
 grep -Fq 'GC_APK_CHECKPOINT: Open action launched exact newly installed fixture and retained completion' "$work/results.txt"
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$work/results.txt"
-grep -Fq 'GC_APK_CHECKPOINT: App in parts installed with only the parts this device needs' "$work/results.txt"
+
+# Runs by itself because it needs the install permission that the tests above start without.
+"${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.InstallerDeviceTest#appInPartsInstallsAndBadSetsAreRefused "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/sets.txt"
+grep -q 'OK (1 test)' "$work/sets.txt"
+grep -Fq 'GC_APK_CHECKPOINT: App in parts installed with only the parts this device needs' "$work/sets.txt"
 
 # Pictures of the real screens with invented apps, for design review.
 "${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.ScreenshotsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/screens.txt"
