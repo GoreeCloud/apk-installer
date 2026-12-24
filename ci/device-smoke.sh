@@ -15,6 +15,9 @@ bash ci/verify-ci-bundle.sh "$bundle" "${GC_APK_BUNDLE_DIGEST:?}"
 adb_target=(adb -s "$serial")
 fixture=com.goreecloud.apkinstaller.fixture
 launch_fixture=com.goreecloud.apkinstaller.launchfixture
+split_fixture=com.goreecloud.apkinstaller.splitfixture
+sets="${RUNNER_TEMP:?}/gc-split-sets"
+[[ "$(cd "$sets"; sha256sum complete.apks missing.apks mixed.apks | sha256sum | cut -d' ' -f1)" == "${GC_SPLIT_SETS_DIGEST:?}" ]] || exit 2
 pkg=com.goreecloud.apkinstaller
 work="$(mktemp -d)"
 # Read only the bounded events tail from the already verified disposable target.
@@ -30,7 +33,8 @@ event_evidence() {
   fi
 }
 cleanup() {
-  "${adb_target[@]}" shell rm -f /data/local/tmp/gc-apk-installer-fixture.apk /data/local/tmp/gc-apk-installer-launch-fixture.apk >/dev/null 2>&1 || true
+  "${adb_target[@]}" shell rm -f /data/local/tmp/gc-apk-installer-fixture.apk /data/local/tmp/gc-apk-installer-launch-fixture.apk /data/local/tmp/gc-apk-set-complete.apks /data/local/tmp/gc-apk-set-missing.apks /data/local/tmp/gc-apk-set-mixed.apks >/dev/null 2>&1 || true
+  "${adb_target[@]}" uninstall "$split_fixture" >/dev/null 2>&1 || true
   "${adb_target[@]}" uninstall "$fixture" >/dev/null 2>&1 || true
   "${adb_target[@]}" uninstall "$launch_fixture" >/dev/null 2>&1 || true
   "${adb_target[@]}" shell appops set --user 0 "$pkg" REQUEST_INSTALL_PACKAGES default >/dev/null 2>&1 || true
@@ -46,7 +50,13 @@ fi
 if "${adb_target[@]}" shell pm path "$launch_fixture" | grep -q '^package:'; then
   echo "Launch fixture already present; refusing mutation." >&2; exit 2
 fi
+if "${adb_target[@]}" shell pm path "$split_fixture" | grep -q '^package:'; then
+  echo "Split fixture already present; refusing mutation." >&2; exit 2
+fi
 trap cleanup EXIT
+for name in complete missing mixed; do
+  "${adb_target[@]}" push "$sets/$name.apks" "/data/local/tmp/gc-apk-set-$name.apks"
+done
 "${adb_target[@]}" push "$bundle/fixture.apk" /data/local/tmp/gc-apk-installer-fixture.apk
 "${adb_target[@]}" push "$bundle/launch-fixture.apk" /data/local/tmp/gc-apk-installer-launch-fixture.apk
 "${adb_target[@]}" install -t "$bundle/app.apk"
@@ -58,6 +68,12 @@ if ! "${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e 
   exit 1
 fi
 event_evidence after-instrumentation
-grep -q 'OK (8 tests)' "$work/results.txt"
+grep -q 'OK (9 tests)' "$work/results.txt"
 grep -Fq 'GC_APK_CHECKPOINT: Open action launched exact newly installed fixture and retained completion' "$work/results.txt"
 ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' "$work/results.txt"
+grep -Fq 'GC_APK_CHECKPOINT: App in parts installed with only the parts this device needs' "$work/results.txt"
+
+# Pictures of the real screens with invented apps, for design review.
+"${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.ScreenshotsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/screens.txt"
+grep -q 'OK (1 test)' "$work/screens.txt"
+"${adb_target[@]}" pull "/sdcard/Android/data/$pkg/files/screens" "$RUNNER_TEMP/gc-screens"

@@ -1,0 +1,8 @@
+<resources>
+    <color name="field">#326B42</color>
+    <color name="start">#326B42</color>
+    <style name="Theme.Installer" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/start</item>
+        <item name="android:colorAccent">@color/field</item>
+    </style>
+</resources>
