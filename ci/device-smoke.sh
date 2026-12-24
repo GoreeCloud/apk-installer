@@ -28,6 +28,10 @@ event_evidence() {
   if summary=$(timeout 15 "${adb_target[@]}" logcat -b events -d -t 1000 -v brief -s am_anr:I am_crash:I '*:S' 2>/dev/null |
       python3 -B ci/summarize_android_events.py); then
     printf '%s\n' "$summary"
+    # Our own app must never freeze or crash, even when every test passes.
+    if grep -Eq '"am_(anr|crash):installer"' <<< "$summary"; then
+      echo "APK Installer froze or crashed." >&2; exit 1
+    fi
   else
     echo "GC_APK_ANDROID_EVENTS: collection unavailable"
   fi
@@ -62,6 +66,10 @@ done
 "${adb_target[@]}" install -t "$bundle/app.apk"
 "${adb_target[@]}" install -t "$bundle/test.apk"
 "${adb_target[@]}" shell appops set --user 0 "$pkg" REQUEST_INSTALL_PACKAGES deny
+# On a slow emulator, Android's own home screen can freeze while it starts, and its "not responding"
+# window then covers the app under test. Restart that home screen; nothing else is closed or dismissed.
+"${adb_target[@]}" shell am force-stop com.google.android.apps.nexuslauncher
+"${adb_target[@]}" shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null
 event_evidence before-instrumentation
 if ! "${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.InstallerDeviceTest#inboundIntentsAcceptOneGrantedContentUriOnly,com.goreecloud.apkinstaller.InstallerDeviceTest#systemHeldConfirmationTicketCanBeFoundAndCancelled,com.goreecloud.apkinstaller.InstallerDeviceTest#syntheticApkPermissionDenialCancelAndInstall,com.goreecloud.apkinstaller.InstallerDeviceTest#archiveInventoryNeverCreatesInstallSession,com.goreecloud.apkinstaller.FocusDiagnosticsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/results.txt"; then
   event_evidence instrumentation-command-failed
@@ -76,8 +84,10 @@ grep -Fq 'GC_APK_CHECKPOINT: Open action launched exact newly installed fixture 
 "${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.InstallerDeviceTest#appInPartsInstallsAndBadSetsAreRefused "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/sets.txt"
 grep -q 'OK (1 test)' "$work/sets.txt"
 grep -Fq 'GC_APK_CHECKPOINT: App in parts installed with only the parts this device needs' "$work/sets.txt"
+event_evidence after-sets
 
 # Pictures of the real screens with invented apps, for design review.
 "${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.ScreenshotsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/screens.txt"
 grep -q 'OK (1 test)' "$work/screens.txt"
 "${adb_target[@]}" pull "/sdcard/Android/data/$pkg/files/screens" "$RUNNER_TEMP/gc-screens"
+event_evidence after-screens

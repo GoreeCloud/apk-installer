@@ -19,9 +19,9 @@ No dates or release versions are set. The milestone names are unchanged from the
 3. Design home screen widgets for approval, and test an app whose key changed.
 4. Choose the right version from APK sets made for many devices.
 
-## Watch
+## Solved
 
-The emulator install job failed on December 12, 2026, before the move, and passed on December 24 with the same app code. The cause of the failure was not found, so it may come back.
+The emulator job failed now and then, first on December 12, 2026. Android's own home screen froze while a slow test emulator started, and its "not responding" window covered the app. The job now restarts that home screen first, uses a faster emulator, and fails if APK Installer itself freezes or crashes.
 
 ## Release gates
 
