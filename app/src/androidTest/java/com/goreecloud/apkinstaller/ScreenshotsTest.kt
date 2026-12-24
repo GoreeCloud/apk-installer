@@ -59,8 +59,9 @@ class ScreenshotsTest {
         }
         return null
     }
+    // A row can be read out as one label, so its name is only the start of the text.
     private fun tap(text: String) {
-        fun target() = find { it.isVisibleToUser && it.text?.toString() == text }
+        fun target() = find { it.isVisibleToUser && (it.text ?: it.contentDescription)?.startsWith(text) == true }
         var at = target()
         repeat(8) { if (at == null) { scroll(); at = target() } }
         while (at?.isClickable == false) at = at?.parent

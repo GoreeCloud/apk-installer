@@ -91,8 +91,8 @@ private fun DrawScope.parcel(ink: ParcelInk, level: Float, problem: Boolean) {
         }
         if (problem) {
             // A cross in place of the key: the scan found something wrong.
-            drawLine(ink.beam, at(0.27f, 0.36f), at(0.6f, 0.44f), stroke.width * 1.6f, StrokeCap.Round)
-            drawLine(ink.beam, at(0.27f, 0.68f), at(0.6f, 0.17f), stroke.width * 1.6f, StrokeCap.Round)
+            drawLine(ink.beam, at(0.31f, 0.3f), at(0.556f, 0.546f), stroke.width * 1.6f, StrokeCap.Round)
+            drawLine(ink.beam, at(0.556f, 0.3f), at(0.31f, 0.546f), stroke.width * 1.6f, StrokeCap.Round)
             return@clipRect
         }
         val ring = at(0.32f, 0.46f)
