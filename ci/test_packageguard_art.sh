@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # No package install, user APK, permission change, or physical device access.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/.."
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
 source ci/emulator-only.sh
 [[ "$#" -le 1 ]] || exit 2

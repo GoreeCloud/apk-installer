@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared CI-only ADB safety preflight for Android Dialer/Contacts screenshot jobs.
+# CI-only ADB safety preflight for the emulator jobs.
 # Must be sourced by a caller; no file or device state changes.
 # Never use the default ADB target or a caller-controlled ADB serial.
 goreecloud_require_disposable_emulator() {
@@ -27,7 +27,7 @@ goreecloud_require_disposable_emulator() {
     return 2
   }
   if [[ "$qemu" != "1" ]]; then
-    printf 'Refusing screenshot QA on a non-emulator device.\n' >&2
+    printf 'Refusing to test on a non-emulator device.\n' >&2
     return 2
   fi
   actual_api="$(command adb -s "$serial" shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')" || {

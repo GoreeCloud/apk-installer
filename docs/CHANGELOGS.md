@@ -1,0 +1,23 @@
+# Changelog
+
+No version has been released.
+
+## 2026-12-24 — Standalone repository
+
+- Recovered the source from local copies after `GoreeCloud/android-defaults` was deleted, and moved it to the top level of its own repository.
+- Kept 53 commits. Removed a private computer name from one author address.
+- Added a `build` check for script tests, unit tests, builds, lint and the APK permission check. The two emulator jobs are kept.
+- Added a README, contributor instructions and the required documents.
+- The app's own code is unchanged from the last recovered commit.
+
+## Before the move
+
+| Version | Date | What changed |
+| --- | --- | --- |
+| Unversioned work after 0.1.5-dev | 2026-12-10 to 2026-12-12 | Reading of split APK sets for analysis only; Open button after a successful install; refreshed GoreeCloud UI; APK permission check; bounded crash evidence in CI |
+| 0.1.5-dev | 2026-12-05 | Shorter success screen, grouped details, expandable limits |
+| 0.1.4-dev | 2026-12-05 | Processor type and Android version review |
+| 0.1.3-dev | 2026-12-05 | Requested permission review and comparison |
+| 0.1.2-dev | 2026-12-05 | Install result shows which app and version it belongs to |
+| 0.1.1-dev | 2026-12-05 | Comparison with the installed version |
+| 0.1.0-dev | 2026-12-05 | First preview: inspect one APK, then install it through Android |

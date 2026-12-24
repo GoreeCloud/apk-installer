@@ -2,32 +2,47 @@
 
 **Inspect first. Install on your terms.**
 
-Android-only native Kotlin/Compose package utility. **Development preview, not a qualified installer.**
-The initial source slice accepts one APK through Android's file picker or a granted APK-only Open with / Share intent, copies it into bounded private staging, inspects ZIP structure and Android package metadata, displays a SHA-256 fingerprint, and requests a native PackageInstaller session with explicit system confirmation. The callback reports Android's result; no claim of publisher trust or malware safety. No Internet, broad storage, root or package visibility permission. The controller records owned session identity before staging, holds a private immutable single-use confirmation ticket and attempts OS ticket lookup after process recreation. OS retention is best-effort, not a guarantee; unresolved sessions block new imports and offer status refresh and explicit cancellation of this app’s sessions. No automatic retry or persisted external URI. Process-death recovery still requires runtime qualification. No split archives, full signature verification, installed identity reconciliation, history, automation or remote integrations yet.
-Build: JDK 21, Gradle 9.5.0 (pinned hosted baseline), SDK 37.1, Build Tools 36.0.0 . Run `gradle :app:testDebugUnitTest :gc-ui-compose:testDebugUnitTest :app:assembleDebug :app:lintDebug` here. The separate CI-only device smoke suite uses an inert generated fixture APK, checks URI intake and confirmation-ticket correlation, then exercises source-permission denial, native cancellation and installation on a disposable hosted API 35 emulator. It also checks that an archive inventory cannot create a native installation session and that staged bytes are deleted. It refuses physical devices, existing fixture/installer packages and non-hosted execution. Build the instrumentation APK with :app:assembleDebugAndroidTest; do not run device mutation tests against personal devices. The debug-only fixture provider is not part of release manifests.
-Original code MIT (../LICENSE). GC UI module is the existing pinned canonical snapshot, with independent MIT license; no GPL code copied. Public SDK reference: https://developer.android.com/reference/android/content/pm/PackageInstaller.Session. SAI (GPLv3) reviewed at README/behavior level only; full upstream audit remains pending. Canonical project plan: GoreeCloud/Projects/APK Installer/ (OpenCloud).
+APK Installer is a native Android app that shows you what is inside an APK before you install it. It is written in Kotlin and Jetpack Compose, works offline, and has no internet permission, ads, tracking or account.
 
-Read-only archive inventory recognizes structural candidates for APK, Bundletool APK sets, XAPK, APKM, AAB and generic ZIP collections, without opening nested APKs or trusting markers. Ordinary ZIP directory and declared sizes are bounded before inspection; ZIP64/multi-disk and ambiguous markers are rejected. Non-APK staging is deleted immediately and no installation session can be requested. These are inventory hints, not verified format support, signature checks or split selection. External Open with/Share remains APK MIME only.
+This is a development preview (0.1.5-dev), not a release. No APK is published here.
 
-The standalone SplitIdentityGraph validator checks normalized candidate metadata for one base, common package/version, unique split identities, feature dependencies, cycles and configuration targets. It is not wired to archive manifests, targeting or installation and cannot confer signer trust. No additional dependency is introduced.
+## What it does today
 
-Analysis-only split staging validates bounded nested APK copies, CRC, exact size and SHA-256, generated names and cleanup. It remains disconnected from UI and installation; signer/manifest identity, targeting and process-death recovery are unqualified.
+- **Opens one APK** from Android's file picker, or from another app through Open with or Share.
+- **Shows what you are about to install:** app name, package, version, size, SHA-256 fingerprint, requested permissions, supported Android versions and processor types.
+- **Compares it with the installed version** when Android lets the app see that version, including permissions added or removed.
+- **Hands the APK to Android to install.** Android always asks you to confirm. You can cancel, check the status, and open the app afterward.
+- **Looks inside app bundles** (APKS, XAPK, APKM, AAB, ZIP) and lists what they appear to contain. It cannot install them yet.
 
-BinaryManifestReader is an analysis-only conservative reader for ordinary compiled Android XML. It reads bounded manifest bytes and CRC, UTF-8/UTF-16 string pools, literal package/split names, typed version code/major and feature/configuration relationships. Selected candidates can be checked by SplitIdentityGraph; no automatic variant selection, signing trust, required split-type semantics, full platform parser equivalence or install authorization. Unsupported layouts are rejected, not guessed. References: AOSP ResourceTypes.h (962dde734b7e347948a1624571e8c180260bae85) and ApkLiteParseUtils.java (7675c99f49ab060272ce0f6a67e0efaa79a717d2); original implementation, no imported source.
+## Limits
 
-Disposable CI records bounded, allowlisted focus diagnostics for Android system-window obstructions without clicking or dismissing unknown windows. The four original native tests remain required, plus four pure diagnostic tests. Build and installation gates remain unchanged.
+- **Play Protect blocked a debug build** of this app as harmful on December 11, 2026. The cause is not known. Until it is, do not install or share builds of this app, and keep Play Protect on.
+- Apps made of several APK files cannot be installed. The code that reads them is tested but not connected to the app.
+- The app does not verify who signed an APK. A fingerprint is not proof that an app is safe.
+- There is no history, library, queue, settings or support screen yet.
 
-The host-only split signer fixture gate (`python3 -B ci/test_packageguard_split_set.py`, with qualified SDK Build Tools 36.0.0, SDK 37.1 and JDK 21) verifies disposable same-key base, feature and configuration APKs, rejects a separately valid different-signer split and tampered split at exact API 26/28/35. Matching single current certificate fingerprints are reference evidence only, not production verifier admission, signer lineage, variant eligibility or installation authorization. No personal keys, imported APKs, network or devices are used by the fixture script.
+See [implemented features](docs/IMPLEMENTED%20FEATURES.md), [planned features](docs/PLANNED%20FEATURES.md) and the [roadmap](docs/ROADMAP.md). [Technical notes](docs/TECHNICAL%20NOTES.md) explain each part and its boundaries.
 
-CI compatibility: focus evidence parsing uses bounded literal string operations, avoiding Android ICU regex grammar differences. The existing Kotlin Compose plugin marker is exclusively routed to Maven Central (verified published marker coordinate), with the implementation and version pin unchanged. Native consent and all eight instrumentation assertions remain mandatory. Hosted recovery requires exact-revision qualification.
+## Privacy and security
 
-SplitSignerEvidence compares independently supplied exact member/content receipts, checked API and one current certificate with the selected identity graph. This is a pure analysis policy with no verifier adapter or installation caller. Synthetic evidence tests do not establish signature verification or trust.
-Staged identity inspection checks each private immutable file receipt before and after manifest parsing, rejects non-regular files and mismatches; this is not a concurrent path-swap defense or cryptographic verifier. The comparison rejects duplicate content, wrong API, missing/mismatched evidence and unsupported signer cardinality.
+Files you choose are copied to the app's private storage and checked there. Nothing is uploaded. The app requests Android's permission to install packages and does not ask to see your full app list. Android or Google Play Protect may run their own checks, and sending an app to Google for a scan is your choice.
 
-After a correlated Android success result, a launchable installed package can be opened explicitly from the primary Open action. The action is resolved for the submitted package only and checked again on click; no automatic launching, broad QUERY_ALL_PACKAGES permission, or launch on failure/cancellation. Non-launchable results retain Choose package; stale/unavailable launches fail gracefully. Android front-door visibility uses only MAIN/LAUNCHER and MAIN/INFO intent queries. Native positive launch of a separately installed launchable fixture remains to be qualified.
+Report a security problem privately through the repository's **Security** tab. Do not attach private APKs to public issues.
 
-Hosted Open qualification now includes a separately signed, permission-free, minimal launchable fixture sealed into the same-run bundle. Existing data-only non-launchable fixture and all eight instrumentation tests remain required; the original native workflow additionally installs the launchable fixture, clicks the actual installer Open action and checks its visible marker, then returns to the retained completion result. Exact pinned Compose implementation module routing avoids the recurring marker lookup, with no version changes. Hosted execution remains required.
+## Build
 
-The hosted debug artifact must pass a compiled-manifest contract covering exact requested permissions, the signature-only internal permission, two front-door visibility intents, six known components and their explicit export/permission states, provider authorities and URI grants, and disabled backups. This is a regression gate, not an antivirus or Play Protect clearance; debug fixture access is test-only and production release policy remains separate.
+You need JDK 21, Gradle 9.5.0, Android SDK 37.1 and Build Tools 36.0.0. The app supports Android 8.0 (API 26) and later.
 
-Disposable native CI now records bounded, sanitized Android am_anr/am_crash event counts before and after instrumentation. Only fixed process categories are emitted; unknown identities and all reasons/messages are withheld. No system window is dismissed, no logs are cleared, and the original test failure gate is unchanged. Recent event counts are diagnostic evidence, not causal attribution or clearance.
+```sh
+gradle :app:testDebugUnitTest :gc-ui-compose:testDebugUnitTest :app:assembleDebug :app:lintDebug
+```
+
+The device tests run only on disposable emulators in hosted CI. They refuse to run on a real phone.
+
+## History
+
+This source came from `GoreeCloud/android-defaults`, which was deleted. It was recovered from local copies on December 24, 2026, with 53 commits of history. The commits have new IDs because only this app's files were kept and one private computer name was removed from an author address. Commit IDs and pull request numbers in older documents refer to the deleted repository.
+
+## License
+
+Original code is under the [MIT License](LICENSE). The bundled [GoreeCloud UI module](gc-ui-compose/UPSTREAM.md) has its own [MIT license](gc-ui-compose/LICENSE). AndroidX, Kotlin, Gradle and other dependencies keep their own licenses.

@@ -1,23 +1,44 @@
-name: Android APK Installer CI
+name: Android
 on:
   pull_request:
-    paths:
-      - "apk-installer/**"
-      - ".github/workflows/android-apk-installer.yml"
-      - "ci/**"
   push:
     branches: [main]
-    paths:
-      - "apk-installer/**"
-      - ".github/workflows/android-apk-installer.yml"
-      - "ci/**"
 permissions:
   contents: read
 concurrency:
-  group: apk-installer-${{ github.event.pull_request.number || github.ref }}
+  group: android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  apk-installer:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Offline script checks
+        run: |
+          for f in ci/*.sh; do bash -n "$f"; done
+          bash ci/test-emulator-only.sh
+          python3 -B ci/test_verify_ci_bundle.py
+          python3 -B ci/test_summarize_android_events.py
+          python3 -B ci/test_audit_app_manifest.py
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          gradle-version: '9.5.0'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - run: sdkmanager --install "platforms;android-37.1" "build-tools;36.0.0"
+      - name: Unit tests, builds and lint
+        run: gradle --no-daemon :app:testDebugUnitTest :gc-ui-compose:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+      - name: Check permissions and components in the built APK
+        run: python3 -B ci/audit_app_manifest.py app/build/outputs/apk/debug/app-debug.apk
+  native-install:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -26,8 +47,8 @@ jobs:
           persist-credentials: false
       - name: Reject malformed CI bundles offline
         run: |
-          python3 apk-installer/ci/test_verify_ci_bundle.py
-          python3 -B apk-installer/ci/test_summarize_android_events.py
+          python3 ci/test_verify_ci_bundle.py
+          python3 -B ci/test_summarize_android_events.py
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
           distribution: temurin
@@ -43,14 +64,14 @@ jobs:
         run: |
           umask 077
           mkdir "$RUNNER_TEMP/gc-apk-bundle"
-          bash apk-installer/ci/build-fixture.sh "$RUNNER_TEMP/gc-apk-bundle/fixture.apk"
-          bash apk-installer/ci/build-launch-fixture.sh "$RUNNER_TEMP/gc-apk-bundle/launch-fixture.apk"
+          bash ci/build-fixture.sh "$RUNNER_TEMP/gc-apk-bundle/fixture.apk"
+          bash ci/build-launch-fixture.sh "$RUNNER_TEMP/gc-apk-bundle/launch-fixture.apk"
       - name: PackageGuard host signature controls
-        run: python3 apk-installer/ci/test_packageguard_host.py
+        run: python3 ci/test_packageguard_host.py
       - name: PackageGuard host signer-lineage controls
-        run: python3 apk-installer/ci/test_packageguard_lineage.py
+        run: python3 ci/test_packageguard_lineage.py
       - name: PackageGuard host split-set signer controls
-        run: python3 -B apk-installer/ci/test_packageguard_split_set.py
+        run: python3 -B ci/test_packageguard_split_set.py
       - name: Pinned PackageGuard candidate JVM and ART preparation
         run: |
           set -euo pipefail
@@ -59,30 +80,29 @@ jobs:
           curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 506609 --output "$candidate" https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/9.5.0/apksig-9.5.0.jar
           test "$(stat -c %s "$candidate")" = 506609
           printf '%s  %s\n' 7ae2e5980c77d853e3513074ee7c822bbdcdcde1668889d17faa7fe8bc8aa821 "$candidate" | sha256sum -c -
-          python3 apk-installer/ci/test_packageguard_api.py "$candidate"
-          python3 apk-installer/ci/prepare_packageguard_art.py "$candidate" "$RUNNER_TEMP/gc-packageguard-art"
+          python3 ci/test_packageguard_api.py "$candidate"
+          python3 ci/prepare_packageguard_art.py "$candidate" "$RUNNER_TEMP/gc-packageguard-art"
           printf 'GC_PACKAGEGUARD_ART_DIGEST=%s\n' "$(sha256sum "$RUNNER_TEMP/gc-packageguard-art/SHA256SUMS" | cut -d' ' -f1)" >> "$GITHUB_ENV"
-          python3 apk-installer/ci/prepare_packageguard_app.py "$candidate" "$RUNNER_TEMP/gc-packageguard-art" "$RUNNER_TEMP/gc-packageguard-app"
+          python3 ci/prepare_packageguard_app.py "$candidate" "$RUNNER_TEMP/gc-packageguard-art" "$RUNNER_TEMP/gc-packageguard-app"
           printf 'GC_PACKAGEGUARD_APP_DIGEST=%s\n' "$(sha256sum "$RUNNER_TEMP/gc-packageguard-app/probe-test.apk" | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Unit tests, debug and instrumentation compile, and lint
-        working-directory: apk-installer
         run: gradle :app:testDebugUnitTest :gc-ui-compose:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
       - name: Check built APK permission and component contract
         run: |
-          python3 -B apk-installer/ci/test_audit_app_manifest.py
-          python3 -B apk-installer/ci/audit_app_manifest.py apk-installer/app/build/outputs/apk/debug/app-debug.apk
+          python3 -B ci/test_audit_app_manifest.py
+          python3 -B ci/audit_app_manifest.py app/build/outputs/apk/debug/app-debug.apk
       - name: Seal and verify the exact disposable APKs
         run: |
           set -euo pipefail
           umask 077
           bundle="$RUNNER_TEMP/gc-apk-bundle"
-          cp apk-installer/app/build/outputs/apk/debug/app-debug.apk "$bundle/app.apk"
-          cp apk-installer/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$bundle/test.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$bundle/app.apk"
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$bundle/test.apk"
           printf '%s\n' "$GITHUB_SHA" > "$bundle/source-commit"
           printf '%s\n' "$GITHUB_RUN_ID" > "$bundle/run-id"
           (cd "$bundle"; sha256sum app.apk test.apk fixture.apk launch-fixture.apk source-commit run-id > SHA256SUMS)
           digest=$(sha256sum "$bundle/SHA256SUMS" | cut -d' ' -f1)
-          bash apk-installer/ci/verify-ci-bundle.sh "$bundle" "$digest"
+          bash ci/verify-ci-bundle.sh "$bundle" "$digest"
           printf 'GC_APK_BUNDLE_DIGEST=%s\n' "$digest" >> "$GITHUB_ENV"
 
       - name: Enable KVM on disposable hosted runner
@@ -98,9 +118,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           script: |
-            bash apk-installer/ci/test_packageguard_art.sh
-            bash apk-installer/ci/test_packageguard_app.sh 35
-            bash apk-installer/ci/device-smoke.sh
+            bash ci/test_packageguard_art.sh
+            bash ci/test_packageguard_app.sh 35
+            bash ci/device-smoke.sh
   packageguard-min-api:
     name: PackageGuard API 26 shell-context qualification
     runs-on: ubuntu-latest
@@ -125,10 +145,10 @@ jobs:
           curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 506609 --output "$candidate" https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/9.5.0/apksig-9.5.0.jar
           test "$(stat -c %s "$candidate")" = 506609
           printf '%s  %s\n' 7ae2e5980c77d853e3513074ee7c822bbdcdcde1668889d17faa7fe8bc8aa821 "$candidate" | sha256sum -c -
-          python3 apk-installer/ci/test_packageguard_api.py "$candidate"
-          python3 apk-installer/ci/prepare_packageguard_art.py "$candidate" "$RUNNER_TEMP/gc-packageguard-art"
+          python3 ci/test_packageguard_api.py "$candidate"
+          python3 ci/prepare_packageguard_art.py "$candidate" "$RUNNER_TEMP/gc-packageguard-art"
           printf 'GC_PACKAGEGUARD_ART_DIGEST=%s\n' "$(sha256sum "$RUNNER_TEMP/gc-packageguard-art/SHA256SUMS" | cut -d' ' -f1)" >> "$GITHUB_ENV"
-          python3 apk-installer/ci/prepare_packageguard_app.py "$candidate" "$RUNNER_TEMP/gc-packageguard-art" "$RUNNER_TEMP/gc-packageguard-app"
+          python3 ci/prepare_packageguard_app.py "$candidate" "$RUNNER_TEMP/gc-packageguard-art" "$RUNNER_TEMP/gc-packageguard-app"
           printf 'GC_PACKAGEGUARD_APP_DIGEST=%s\n' "$(sha256sum "$RUNNER_TEMP/gc-packageguard-app/probe-test.apk" | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Enable KVM on disposable hosted runner
         run: |
@@ -143,5 +163,5 @@ jobs:
           arch: x86_64
           profile: pixel_6
           script: |
-            bash apk-installer/ci/test_packageguard_art.sh 26
-            bash apk-installer/ci/test_packageguard_app.sh 26
+            bash ci/test_packageguard_art.sh 26
+            bash ci/test_packageguard_app.sh 26

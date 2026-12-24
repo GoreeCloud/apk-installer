@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Only disposable CI emulators; never target a personal handset or default ADB serial.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/.."
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || {
   echo "Device mutation is restricted to GitHub-hosted disposable CI." >&2; exit 2;
 }
@@ -11,7 +11,7 @@ serial="$(goreecloud_require_disposable_emulator 35)"
   echo "Exactly one disposable emulator must be attached." >&2; exit 2;
 }
 bundle="${RUNNER_TEMP:?}/gc-apk-bundle"
-bash apk-installer/ci/verify-ci-bundle.sh "$bundle" "${GC_APK_BUNDLE_DIGEST:?}"
+bash ci/verify-ci-bundle.sh "$bundle" "${GC_APK_BUNDLE_DIGEST:?}"
 adb_target=(adb -s "$serial")
 fixture=com.goreecloud.apkinstaller.fixture
 launch_fixture=com.goreecloud.apkinstaller.launchfixture
@@ -23,7 +23,7 @@ event_evidence() {
   local phase="$1" summary
   echo "GC_APK_ANDROID_EVENT_PHASE: $phase"
   if summary=$(timeout 15 "${adb_target[@]}" logcat -b events -d -t 1000 -v brief -s am_anr:I am_crash:I '*:S' 2>/dev/null |
-      python3 -B apk-installer/ci/summarize_android_events.py); then
+      python3 -B ci/summarize_android_events.py); then
     printf '%s\n' "$summary"
   else
     echo "GC_APK_ANDROID_EVENTS: collection unavailable"

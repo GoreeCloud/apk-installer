@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline, no-device safety regression for shared screenshot ADB preflight.
+# Offline, no-device safety regression for the disposable emulator preflight.
 # Synthetic ADB is first on PATH. No real handset, emulator, install, or input.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -34,34 +34,32 @@ if grep -Ev '^-s emulator-5554 (get-state|shell getprop ro.kernel.qemu|shell get
   exit 1
 fi
 
-for script in contacts/ci/capture-emulator.sh dialer/ci/capture-emulator.sh; do
-  for mode in not-qemu wrong-api offline; do
-    : > "$GC_QA_ADB_TRACE"
-    export GC_QA_STATE=device GC_QA_QEMU=1 GC_QA_SDK=35
-    case "$mode" in
-      not-qemu) GC_QA_QEMU=0 ;;
-      wrong-api) GC_QA_SDK=26 ;;
-      offline) GC_QA_STATE=offline ;;
-    esac
-    if bash "$script" 35 > "$tmp/output" 2>&1; then
-      echo "$script admitted unsafe synthetic device: $mode" >&2
-      exit 1
-    fi
-    if grep -Ev '^-s emulator-5554 (get-state|shell getprop ro.kernel.qemu|shell getprop ro.build.version.sdk)$' "$GC_QA_ADB_TRACE"; then
-      echo "$script issued an unsafe ADB command before refusal: $mode" >&2
-      exit 1
-    fi
-    if [[ ! -s "$GC_QA_ADB_TRACE" ]]; then
-      echo "$script skipped required emulator identity preflight" >&2
-      exit 1
-    fi
-  done
+refuse() {
+  local reason="$1" api="$2"
   : > "$GC_QA_ADB_TRACE"
-  if bash "$script" 29 > "$tmp/output" 2>&1; then
-    echo "$script admitted unsupported emulator API" >&2
+  if bash -c 'source ci/emulator-only.sh; goreecloud_require_disposable_emulator "$1"' _ "$api" > "$tmp/output" 2>&1; then
+    echo "Preflight admitted an unsafe synthetic device: $reason" >&2
     exit 1
   fi
-  grep -Fq 'Unsupported disposable emulator API level.' "$tmp/output"
+  if grep -Ev '^-s emulator-5554 (get-state|shell getprop ro.kernel.qemu|shell getprop ro.build.version.sdk)$' "$GC_QA_ADB_TRACE"; then
+    echo "Unsafe ADB command before refusal: $reason" >&2
+    exit 1
+  fi
+}
+GC_QA_QEMU=0 refuse not-an-emulator 35
+GC_QA_SDK=26 refuse wrong-api 35
+GC_QA_STATE=offline refuse offline 35
+refuse unsupported-api 29
+grep -Fq 'Unsupported disposable emulator API level.' "$tmp/output"
+[[ ! -s "$GC_QA_ADB_TRACE" ]]
+
+# The device scripts must refuse to run outside hosted CI, before any ADB command.
+for script in device-smoke.sh test_packageguard_art.sh test_packageguard_app.sh; do
+  : > "$GC_QA_ADB_TRACE"
+  if env -u GITHUB_ACTIONS -u RUNNER_ENVIRONMENT bash "ci/$script" 35 > "$tmp/output" 2>&1; then
+    echo "$script ran outside hosted CI" >&2
+    exit 1
+  fi
   [[ ! -s "$GC_QA_ADB_TRACE" ]]
 done
-echo 'PASS: Contacts and Dialer deny non-emulator, wrong API, offline and unsupported QA targets without device changes'
+echo 'PASS: device scripts refuse real phones, wrong API levels, offline targets and non-hosted runs'

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Disposable CI only: one test-only identity, no installer or user package mutation.
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/.."
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
 [[ "$#" == 1 ]] || exit 2
 case "$1" in 26|35) ;; *) exit 2 ;; esac
