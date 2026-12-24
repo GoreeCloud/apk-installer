@@ -8,24 +8,30 @@ This is a development preview (0.1.5-dev), not a release. No APK is published he
 
 ## What it does today
 
-- **Opens one APK** from Android's file picker, or from another app through Open with or Share.
-- **Shows what you are about to install:** app name, package, version, size, SHA-256 fingerprint, requested permissions, supported Android versions and processor types.
-- **Compares it with the installed version** when Android lets the app see that version, including permissions added or removed.
-- **Hands the APK to Android to install.** Android always asks you to confirm. You can cancel, check the status, and open the app afterward.
-- **Looks inside app bundles** (APKS, XAPK, APKM, AAB, ZIP) and lists what they appear to contain. It cannot install them yet.
+- **Opens an app file** from Android's file picker, or from another app through Open with or Share: APK, APKS, XAPK, APKM, and ZIP files that hold one app.
+- **Installs apps that come in several parts.** It picks the parts your device needs, lets you add languages and optional parts, and says when a part is missing.
+- **Sums up what to check** in plain words, such as a different signer, new permissions, powerful access, a debug build or an older version.
+- **Checks the signature through Android** and compares the signer with the app you already have.
+- **Explains permissions**, device requirements and what's inside, and compares the file with a published SHA-256 fingerprint.
+- **Hands the app to Android to install.** Android always asks you to confirm. If it refuses, APK Installer says why and what to try.
+- **Keeps an install history** on the device, with search, export and an off switch.
+- **Saves a copy of an app you have**, then reads the copy back to check it.
+- **Includes** a first-run introduction, light and dark themes, a screenshot setting, help, and problem reports that you review before sending.
 
 ## Limits
 
-- **Play Protect blocked a debug build** of this app as harmful on December 11, 2026. The cause is not known. Until it is, do not install or share builds of this app, and keep Play Protect on.
-- Apps made of several APK files cannot be installed. The code that reads them is tested but not connected to the app.
-- The app does not verify who signed an APK. A fingerprint is not proof that an app is safe.
-- There is no history, library, queue, settings or support screen yet.
+- **Play Protect blocked an earlier debug build** of this app as harmful on December 11, 2026. The cause is not known. Until it is, do not install or share builds of this app, and keep Play Protect on.
+- It does not scan for malware. A valid signature does not prove who made an app or that it is safe.
+- APK sets that hold versions for many kinds of device at once can't be installed. OBB game data isn't copied. Encrypted APKM files and app bundles (AAB) can't be opened.
+- Saved copies contain the app only, never its data.
+- Android hides some installed apps, so comparisons and the app list can be incomplete.
+- The icon and the new screens await approval. Nothing has been tested on a phone since the redesign.
 
 See [implemented features](docs/IMPLEMENTED%20FEATURES.md), [planned features](docs/PLANNED%20FEATURES.md) and the [roadmap](docs/ROADMAP.md). [Technical notes](docs/TECHNICAL%20NOTES.md) explain each part and its boundaries.
 
 ## Privacy and security
 
-Files you choose are copied to the app's private storage and checked there. Nothing is uploaded. The app requests Android's permission to install packages and does not ask to see your full app list. Android or Google Play Protect may run their own checks, and sending an app to Google for a scan is your choice.
+Files you choose are copied to the app's private storage and checked there. Nothing is uploaded, and links open in your browser. The app requests Android's permission to install packages and does not ask to see your full app list. Android or Google Play Protect may run their own checks, and sending an app to Google for a scan is your choice.
 
 Report a security problem privately through the repository's **Security** tab. Do not attach private APKs to public issues.
 

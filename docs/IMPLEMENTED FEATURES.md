@@ -1,31 +1,25 @@
 # Implemented features
 
-Android only. Development preview 0.1.5-dev.
+Android only. Development preview 0.2.0-dev.
 
-**Current evidence:** every check passed in the [first run in this repository](https://github.com/GoreeCloud/apk-installer/actions/runs/51594348372) on December 24, 2026, at commit `1053bf1`. That covers the unit tests, lint, the APK permission check, 8 app tests on an Android 15 (API 35) emulator, and signature verifier tests on API 26 and 35. The emulator tests include refusing, canceling and completing an install, and opening the installed app.
-
-The table also lists results recorded in the deleted `android-defaults` repository. Those runs can no longer be opened, and no phone test has been repeated since the move.
+**Evidence:** hosted checks run on every pull request. They cover unit tests, lint, the APK permission check, and tests on an Android 15 (API 35) emulator. See the [Actions page](https://github.com/GoreeCloud/apk-installer/actions) for the exact commit. Nothing in 0.2.0-dev has been tested on a phone.
 
 | Feature | Evidence | Known limits |
 | --- | --- | --- |
-| Choose an APK, or receive one through Open with or Share | Unit tests; Android 15 (API 35) emulator | APK files only from other apps |
+| Open an app file with the picker, Open with or Share | Unit tests; emulator | File managers name set files differently, so the picker or Share is the most reliable way |
 | Private copy, structure check and SHA-256 | Unit tests | Not a malware check |
-| Install through Android with confirmation, cancel and status | API 35 emulator; one real install recorded on a phone | Recovery after the app is killed is not proven |
-| Installed version comparison | Unit tests; emulator | Only when Android lets the app see the installed version |
-| Requested permission comparison | Unit tests; emulator | Requested does not mean granted |
-| Android version and processor type review | Unit tests | A hint, not a guarantee that the app will run |
-| List the contents of APKS, XAPK, APKM, AAB and ZIP files | Unit tests; emulator | Read only |
-| Open the installed app after success | Unit tests; API 35 emulator | Not tested on a phone |
-| Refuse unexpected permissions or exposed components in a build | Script tests | Covers the debug build only |
-
-## Built but not connected to the app
-
-- Private staging of split APK sets, with size, count, checksum and path limits
-- Reading package identity from a compiled manifest
-- Checking that a split set has one base, one version and complete dependencies
-- Comparing signer evidence across a split set
-
-None of these can start an installation. They do not verify signatures.
+| Install, cancel and check status through Android | Emulator, with refusal, cancellation and success | Recovery after the app is killed is not proven |
+| Install an app in several parts | Unit tests; emulator: only the needed parts were installed | One app and one version for each file. Sets for many devices at once are refused |
+| Refuse incomplete or mixed sets | Emulator: a missing part is reported before installing, and Android refused parts from different signers | APK Installer checks the main part's signer. Android checks that all parts match |
+| Signature check and signer comparison | Unit tests; emulator for a valid signature | Changed, rotated and damaged signatures are not yet tested in the app |
+| Summary of what to check | Unit tests | Shows facts, never a safety verdict |
+| Permissions in plain words and comparison | Unit tests; emulator | Permissions without plain words show their Android name |
+| Failure explanations | Unit tests; emulator for one refusal and one cancellation | Android sometimes gives no reason |
+| Install history, search and export | Unit tests; emulator for recording and clearing | Newest 200 entries |
+| Save a copy of an installed app | Unit tests for the file format | Saving through Android's picker is not tested automatically |
+| Open the installed app | Emulator | Only apps with a launcher screen |
+| Introduction, themes, settings, help, reports and About | Rendered on the emulator in light and dark, with large text and at tablet size | No screen reader test yet |
+| Refuse unexpected permissions or components in a build | Script tests; every build | Covers the debug build only |
 
 ## Open problem
 

@@ -17,7 +17,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,14 +54,6 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(completed) { around = around.copy(openFailed = false) }
             LaunchedEffect(state.pending) { around = around.copy(confirmFailed = false) }
             InstallerTheme(dark) {
-                // The green field reaches under the status bar, so its icons turn white there.
-                val onField = state.idleStart && !settings.welcomed
-                SideEffect {
-                    WindowCompat.getInsetsController(window, window.decorView).apply {
-                        isAppearanceLightStatusBars = !dark && !onField && !fieldAtTop
-                        isAppearanceLightNavigationBars = !dark && !onField
-                    }
-                }
                 InstallerApp(state, settings, history, around.copy(canOpen = canOpen), Actions(
                     choose = { picker.launch(arrayOf("*/*")) },
                     install = { InstallController.install(applicationContext) },
@@ -93,12 +84,10 @@ class MainActivity : ComponentActivity() {
                     appInfo = { go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$it"))) },
                     link = { go(Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
                     copy = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("APK Installer", it)) }
-                ), onFieldChange = { fieldAtTop = it })
+                ))
             }
         }
     }
-
-    private var fieldAtTop by mutableStateOf(false)
 
     private fun go(intent: Intent): Boolean = try { startActivity(intent); true } catch (e: ActivityNotFoundException) { false } catch (e: SecurityException) { false }
 

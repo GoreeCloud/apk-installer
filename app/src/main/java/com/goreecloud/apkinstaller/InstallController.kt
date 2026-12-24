@@ -173,6 +173,7 @@ internal object InstallController {
         val record = HistoryEntry(System.currentTimeMillis(), preview.packageName, preview.label, preview.version,
             preview.incomingVersionCode ?: -1L, preview.installSize, preview.receipt.sha256,
             preview.signer.certificates.joinToString(","), preview.chosen.size, -1, "")
+        ReviewedIcon.keep(preview.packageName, preview.icon)
         mutable.value = prior.copy(busy = true, message = "Preparing Android installation…")
         scope.launch {
             val result = withContext(Dispatchers.IO) {

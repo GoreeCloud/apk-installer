@@ -2,6 +2,31 @@
 
 No version has been released.
 
+## 0.2.0-dev — 2026-12-24, not released
+
+**New**
+
+- Installs apps in several parts from APKS, XAPK, APKM and ZIP files, with parts chosen for the device.
+- Signature check through Android, with a comparison to the installed app's signer.
+- Plain summary of what to check, and plain words for permissions.
+- Causes and next steps when Android refuses an app.
+- Install history with search, CSV export, removal and an off switch.
+- Saved copies of installed apps, read back after saving.
+- Fingerprint comparison.
+- First-run introduction, settings with search, help, problem reports, About and What's new.
+- Screenshot and recent-apps settings.
+
+**Changed**
+
+- Every screen is redesigned in light and dark, with a navigation bar on phones and a rail on wide screens.
+- Candidate app icon and splash screen.
+- Also opens APKM and XAPK files by type, and accepts shared ZIP and general files.
+- The manifest reader accepts parts that name an empty target, as Google's build tools write them.
+
+**Known problems**
+
+- The Play Protect block from December 11, 2026 is not explained.
+
 ## 2026-12-24 — Standalone repository
 
 - Recovered the source from local copies after `GoreeCloud/android-defaults` was deleted, and moved it to the top level of its own repository.

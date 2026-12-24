@@ -190,9 +190,9 @@ internal fun AppRow(icon: @Composable () -> Unit, title: String, detail: String,
 
 /** For empty, waiting and error states: emblem, one line of what happened, one of what to do. */
 @Composable
-internal fun Moment(title: String, detail: String, modifier: Modifier = Modifier, scanning: Boolean = false) {
+internal fun Moment(title: String, detail: String, modifier: Modifier = Modifier, scanning: Boolean = false, problem: Boolean = false) {
     Column(modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Parcel(surfaceInk(), Modifier.size(168.dp), scanning)
+        Parcel(if (problem) surfaceInk().copy(beam = GoreeCloudTheme.colors.negative) else surfaceInk(), Modifier.size(168.dp), scanning, problem)
         Spacer(Modifier.height(20.dp))
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))

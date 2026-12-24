@@ -52,17 +52,17 @@ internal fun surfaceInk(): ParcelInk {
  * While [scanning], the line sweeps the parcel. It stays still when animations are off.
  */
 @Composable
-internal fun Parcel(ink: ParcelInk, modifier: Modifier = Modifier, scanning: Boolean = false) {
+internal fun Parcel(ink: ParcelInk, modifier: Modifier = Modifier, scanning: Boolean = false, problem: Boolean = false) {
     val level = if (scanning && remember { ValueAnimator.areAnimatorsEnabled() }) {
         val sweep = rememberInfiniteTransition(label = "scan")
         val value by sweep.animateFloat(-0.72f, 0.78f,
             infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "level")
         value
     } else 0.1f
-    Canvas(modifier.clearAndSetSemantics { }) { parcel(ink, level) }
+    Canvas(modifier.clearAndSetSemantics { }) { parcel(ink, level, problem) }
 }
 
-private fun DrawScope.parcel(ink: ParcelInk, level: Float) {
+private fun DrawScope.parcel(ink: ParcelInk, level: Float, problem: Boolean) {
     val r = size.minDimension * 0.42f
     val c = center
     fun at(x: Float, y: Float) = Offset(c.x + x * r, c.y + y * r)
@@ -88,6 +88,12 @@ private fun DrawScope.parcel(ink: ParcelInk, level: Float) {
         // What the scan finds: lines of a manifest on one side, a key on the other.
         listOf(Triple(-0.66f, 0.02f, 0.44f), Triple(-0.66f, 0.2f, 0.3f), Triple(-0.66f, 0.38f, 0.4f)).forEach { (x, y, w) ->
             drawLine(ink.line, at(x, y), at(x + w, y + w * 0.577f), stroke.width * 1.5f, StrokeCap.Round)
+        }
+        if (problem) {
+            // A cross in place of the key: the scan found something wrong.
+            drawLine(ink.beam, at(0.27f, 0.36f), at(0.6f, 0.44f), stroke.width * 1.6f, StrokeCap.Round)
+            drawLine(ink.beam, at(0.27f, 0.68f), at(0.6f, 0.17f), stroke.width * 1.6f, StrokeCap.Round)
+            return@clipRect
         }
         val ring = at(0.32f, 0.46f)
         drawCircle(ink.line, r * 0.13f, ring, style = stroke)

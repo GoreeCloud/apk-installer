@@ -123,9 +123,19 @@ private fun AppDetail(app: InstalledApp, onBack: () -> Unit, padding: PaddingVal
 
 // ---- History ----
 
+/** The reviewed icon, or the installed app's own when Android lets this app see it. */
+@Composable
+internal fun rememberSubjectIcon(packageName: String, px: Int = 216): android.graphics.Bitmap? {
+    val context = LocalContext.current
+    val icon by produceState(ReviewedIcon.of(packageName), packageName) {
+        if (value == null) value = withContext(Dispatchers.IO) { InstalledApps.icon(context, packageName, px) }
+    }
+    return icon
+}
+
 @Composable
 internal fun HistoryRow(e: HistoryEntry, onClick: (() -> Unit)?) {
-    AppRow({ AppIcon(null, e.label, 44.dp) }, e.label, e.version + "  ·  " + formatDate(e.time), onClick) {
+    AppRow({ AppIcon(rememberSubjectIcon(e.packageName, 132), e.label, 44.dp) }, e.label, e.version + "  ·  " + formatDate(e.time), onClick) {
         Icon(if (e.succeeded) Glyphs.Check else Glyphs.Close, if (e.succeeded) "Installed" else "Not installed", Modifier.size(22.dp),
             tint = if (e.succeeded) GoreeCloudTheme.colors.positive else GoreeCloudTheme.colors.negative)
     }
@@ -174,7 +184,7 @@ private fun HistoryDetail(e: HistoryEntry, onBack: () -> Unit, onRemove: () -> U
     val context = LocalContext.current
     SubPage(if (e.succeeded) "Installed" else "Not installed", onBack, padding) {
         Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            AppIcon(null, e.label, 76.dp)
+            AppIcon(rememberSubjectIcon(e.packageName), e.label, 76.dp)
             Column(Modifier.weight(1f)) {
                 Text(e.label, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 Soft(e.packageName)

@@ -80,6 +80,14 @@ internal object InstalledApps {
     }
 }
 
+/** The icon from the last review, kept only in memory so the waiting and result screens can show it. */
+internal object ReviewedIcon {
+    private var owner: String? = null
+    private var bitmap: Bitmap? = null
+    fun keep(packageName: String, icon: Bitmap?) { owner = packageName; bitmap = icon }
+    fun of(packageName: String): Bitmap? = bitmap.takeIf { owner == packageName }
+}
+
 /** Base first. Entry names are ours, so a hostile file name can't travel into the export. */
 internal fun writeApp(files: List<File>, out: OutputStream) {
     if (files.size == 1) {

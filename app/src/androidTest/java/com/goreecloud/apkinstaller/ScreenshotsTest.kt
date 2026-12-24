@@ -43,16 +43,30 @@ class ScreenshotsTest {
     }
     private val subject = requireNotNull(SubmissionSubject.from("org.example.trailbook", "Trailbook", "4.1.2", 412))
     private val history = listOf(
-        HistoryEntry(1_766_570_000_000, "org.example.trailbook", "Trailbook", "4.1.2", 412, 25_890_000, hash, hash.reversed(), 4, 0, ""),
-        HistoryEntry(1_766_480_000_000, "org.example.kettle", "Kettle Timer", "2.0", 20, 3_100_000, hash, hash, 1, 5, "INSTALL_FAILED_UPDATE_INCOMPATIBLE"),
-        HistoryEntry(1_766_300_000_000, "org.example.paperplane", "Paperplane", "1.14", 114, 9_400_000, hash, hash, 1, 0, ""))
+        HistoryEntry(1_798_100_000_000, "org.example.trailbook", "Trailbook", "4.1.2", 412, 25_890_000, hash, hash.reversed(), 4, 0, ""),
+        HistoryEntry(1_798_010_000_000, "org.example.kettle", "Kettle Timer", "2.0", 20, 3_100_000, hash, hash, 1, 5, "INSTALL_FAILED_UPDATE_INCOMPATIBLE"),
+        HistoryEntry(1_797_830_000_000, "org.example.paperplane", "Paperplane", "1.14", 114, 9_400_000, hash, hash, 1, 0, ""))
 
-    private fun tap(text: String): Boolean {
-        val node = instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText(text)?.firstOrNull { it.isVisibleToUser } ?: return false
-        var at: AccessibilityNodeInfo? = node
-        while (at != null) { if (at.isClickable) return at.performAction(AccessibilityNodeInfo.ACTION_CLICK); at = at.parent }
-        return false
+    // Compose nodes don't answer platform text search, so walk the live tree.
+    private fun find(test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
+        instrumentation.uiAutomation.rootInActiveWindow?.let(queue::add)
+        var seen = 0
+        while (queue.isNotEmpty() && seen++ < 2000) {
+            val node = queue.removeFirst()
+            if (test(node)) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return null
     }
+    private fun tap(text: String) {
+        var at = find { it.isVisibleToUser && it.text?.toString() == text }
+        while (at != null && !at.isClickable) at = at.parent
+        assertTrue("Tap $text", at?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+        SystemClock.sleep(900)
+    }
+    private fun scroll() { find { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); SystemClock.sleep(700) }
+    private fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
 
     @Test fun renderEveryScreen() {
         assertEquals("true", InstrumentationRegistry.getArguments().getString("disposableEmulator"))
@@ -74,8 +88,8 @@ class ScreenshotsTest {
             shot("open"); shot("open-dark", dark = true)
             shot("inspecting", ScreenState(busy = true, message = "x"))
             shot("review", review); shot("review-dark", review, dark = true)
-            shot("review-permissions", review) { tap("Permissions"); SystemClock.sleep(900) }
-            shot("review-parts", review) { tap("Parts"); SystemClock.sleep(900) }
+            shot("review-permissions", review) { tap("Permissions") }
+            shot("review-parts", review) { tap("Parts"); scroll() }
             shot("review-stop", ScreenState(preview = preview(true), message = "Ready"))
             shot("waiting", ScreenState(active = true, pending = true, subject = subject, message = "Android requires confirmation. Continue to the system dialog."))
             shot("success", ScreenState(message = InstallController.SUCCESS, subject = subject))
@@ -84,19 +98,20 @@ class ScreenshotsTest {
             shot("apps", tab = "apps", wait = 4000)
             shot("history", tab = "history"); shot("history-dark", dark = true, tab = "history"); shot("history-empty", tab = "history", past = emptyList())
             shot("settings", tab = "settings"); shot("settings-dark", dark = true, tab = "settings")
-            shot("about", tab = "settings") { repeat(4) { scrollDown() }; tap("About APK Installer"); SystemClock.sleep(900) }
+            shot("review-fingerprint", review) { scroll(); tap("File fingerprint"); scroll() }
+            shot("problem", ScreenState(message = "x", problem = "This is only one part of an app. Open the complete download instead, which is often an APKS, XAPK or APKM file."))
+            shot("app-detail", tab = "apps", wait = 4000) { tap("APK Installer") }
+            shot("report", tab = "settings") { scroll(); tap("Report a problem or idea") }
+            shot("about", tab = "settings") { scroll(); tap("About APK Installer") }
+            try {
+                shell("settings put system font_scale 1.6"); SystemClock.sleep(2500)
+                shot("review-large-text", review); shot("open-large-text")
+            } finally { shell("settings put system font_scale 1.0"); SystemClock.sleep(2500) }
+            try {
+                shell("wm size 2560x1600"); shell("wm density 320"); SystemClock.sleep(4000)
+                shot("tablet-open"); shot("tablet-review", review)
+            } finally { shell("wm size reset"); shell("wm density reset"); SystemClock.sleep(2500) }
         }
-        assertEquals(20, dir.listFiles().orEmpty().size)
-    }
-
-    private fun scrollDown() {
-        fun find(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-            if (n == null) return null
-            if (n.isScrollable) return n
-            for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
-            return null
-        }
-        find(instrumentation.uiAutomation.rootInActiveWindow)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-        SystemClock.sleep(500)
+        assertEquals(28, dir.listFiles().orEmpty().size)
     }
 }

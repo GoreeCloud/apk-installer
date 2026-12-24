@@ -3,6 +3,7 @@ package com.goreecloud.apkinstaller
 import android.os.Build
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,13 +17,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.goreecloud.ui.material3.GoreeCloudTheme
 import com.goreecloud.ui.material3.GoreeDestination
 import com.goreecloud.ui.material3.GoreeFloatingNavigationBar
@@ -51,10 +55,19 @@ private enum class Tab(val id: String, val label: String) { OPEN("open", "Open")
 
 @Composable
 internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: List<HistoryEntry>, around: Surroundings,
-                          actions: Actions, startTab: String = "open", onFieldChange: (Boolean) -> Unit = {}) {
+                          actions: Actions, startTab: String = "open") {
     var tab by rememberSaveable { mutableStateOf(startTab) }
     val field = state.idleStart && settings.welcomed && tab == Tab.OPEN.id
-    LaunchedEffect(field) { onFieldChange(field) }
+    // White status bar icons over the green field, dark ones over light pages.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val welcome = state.idleStart && !settings.welcomed
+    val activity = LocalActivity.current
+    if (activity != null) SideEffect {
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+            isAppearanceLightStatusBars = !dark && !field && !welcome
+            isAppearanceLightNavigationBars = !dark && !welcome
+        }
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         when {
             !state.idleStart -> Flow(state, around, actions)
@@ -82,7 +95,11 @@ internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: 
                     Box(Modifier.weight(1f)) { page(WindowInsets.navigationBars.asPaddingValues()) }
                 } else Scaffold(containerColor = MaterialTheme.colorScheme.background, contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     bottomBar = {
-                        GoreeFloatingNavigationBar(Tab.entries.map { t -> GoreeDestination(t.id, t.label) { Icon(glyphs.getValue(t), null) } }, tab, { tab = it })
+                        // Fade the list out behind the floating bar instead of letting text show around it.
+                        val ground = MaterialTheme.colorScheme.background
+                        Box(Modifier.background(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.35f to ground, 1f to ground))) {
+                            GoreeFloatingNavigationBar(Tab.entries.map { t -> GoreeDestination(t.id, t.label) { Icon(glyphs.getValue(t), null) } }, tab, { tab = it })
+                        }
                     }) { page(it) }
             }
         }
@@ -110,8 +127,8 @@ private fun OpenPage(history: List<HistoryEntry>, padding: PaddingValues, action
                     Soft("From another app, use Open with or Share and pick APK Installer.", style = MaterialTheme.typography.bodyLarge)
                 }
             } else {
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.Bottom) {
-                    GroupTitle("Recent", Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Recent", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     TextButton(showHistory) { Text("See all") }
                 }
                 history.take(4).forEach { HistoryRow(it, null) }
@@ -148,7 +165,7 @@ private fun Flow(state: ScreenState, around: Surroundings, actions: Actions) {
         preview != null -> Review(preview, state.message, actions)
         state.archive != null -> ArchiveProblem(state.archive, actions)
         state.problem != null -> Task("Can't open this file", actions.clear, { MainButton("Choose package", actions.choose, glyph = Glyphs.Open) }) {
-            Moment("That didn't work", state.problem, Modifier.padding(top = 32.dp))
+            Moment("That didn't work", state.problem, Modifier.padding(top = 32.dp), problem = true)
         }
         state.message == InstallController.SUCCESS -> Success(state, around, actions)
         state.failure != null -> Failure(state, state.failure, actions)
@@ -199,13 +216,13 @@ private fun Review(p: PackagePreview, message: String, actions: Actions) {
                 VersionRelationship.NEWER -> "Update"
                 VersionRelationship.SAME -> "Same version"
                 VersionRelationship.OLDER -> "Older"
-                VersionRelationship.UNAVAILABLE -> "New to this device or hidden"
+                VersionRelationship.UNAVAILABLE -> "New or hidden"
             }, Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 5.dp),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
         HorizontalDivider(Modifier.padding(top = 20.dp, bottom = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(headline.level.glyph, headline.level.spoken, Modifier.size(28.dp), tint = headline.level.color)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(headline.level.glyph, headline.level.spoken, Modifier.size(24.dp), tint = headline.level.color)
             Text(headline.text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         }
         Column(Modifier.padding(vertical = 6.dp)) { findings.forEach { FindingRow(it) } }
@@ -351,7 +368,7 @@ internal fun compareFingerprint(input: String, actual: String): Boolean? {
 private fun ArchiveProblem(a: ArchivePreview, actions: Actions) {
     val context = LocalContext.current
     Task("Can't install this file", actions.clear, { MainButton("Choose package", actions.choose, glyph = Glyphs.Open) }) {
-        Moment("Not this one", a.problem ?: "This format can be listed but not installed.", Modifier.padding(top = 8.dp))
+        Moment("Not this one", a.problem ?: "This format can be listed but not installed.", Modifier.padding(top = 8.dp), problem = true)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Fold(Glyphs.Box, "What's in the file", a.inventory.kind.label) {
             Fact("Files", a.inventory.fileCount.toString())
@@ -364,13 +381,13 @@ private fun ArchiveProblem(a: ArchivePreview, actions: Actions) {
 
 @Composable
 private fun Subject(s: SubmissionSubject) {
-    AppRowPlain(s.label, s.packageName + "\nVersion " + s.version)
+    AppRowPlain(rememberSubjectIcon(s.packageName), s.label, s.packageName + "\nVersion " + s.version)
 }
 
 @Composable
-private fun AppRowPlain(title: String, detail: String) {
+private fun AppRowPlain(icon: android.graphics.Bitmap?, title: String, detail: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        AppIcon(null, title, 48.dp)
+        AppIcon(icon, title, 48.dp)
         Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Soft(detail) }
     }
 }
@@ -390,7 +407,7 @@ private fun Waiting(state: ScreenState, around: Surroundings, actions: Actions) 
             else "Android decides the result. If it shows a security warning, read it before you go on.",
             Modifier.padding(top = 24.dp), scanning = !state.pending)
         state.subject?.let { Subject(it) }
-        Soft(state.message, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, align = TextAlign.Center)
+        if (!state.pending) Soft(state.message, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, align = TextAlign.Center)
     }
     if (ask) AlertDialog({ ask = false }, title = { Text("Cancel this installation?") },
         text = { Text("Nothing changes on your device if Android hasn't finished yet.") },
@@ -407,7 +424,7 @@ private fun Success(state: ScreenState, around: Surroundings, actions: Actions) 
         } else MainButton("Choose package", actions.choose, glyph = Glyphs.Open)
     }) {
         Column(Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AppIcon(null, state.subject?.label ?: "A", 96.dp)
+            AppIcon(state.subject?.let { rememberSubjectIcon(it.packageName) }, state.subject?.label ?: "A", 96.dp)
             Icon(Glyphs.Check, null, Modifier.offset(y = (-14).dp).clip(CircleShape).background(GoreeCloudTheme.colors.positive).padding(6.dp).size(20.dp),
                 tint = GoreeCloudTheme.colors.onPositive)
             Text("Installation complete", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
@@ -423,7 +440,7 @@ private fun Success(state: ScreenState, around: Surroundings, actions: Actions) 
 @Composable
 private fun Failure(state: ScreenState, help: FailureHelp, actions: Actions) {
     Task("Not installed", actions.clear, { MainButton("Choose package", actions.choose, glyph = Glyphs.Open) }) {
-        Moment(help.title, help.cause, Modifier.padding(top = 8.dp))
+        Moment(help.title, help.cause, Modifier.padding(top = 8.dp), problem = true)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         FindingRow(Finding(FindingLevel.NOTE, "What to do", help.next))
         state.subject?.let { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant); Subject(it) }
