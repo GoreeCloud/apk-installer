@@ -88,6 +88,6 @@ event_evidence after-sets
 
 # Pictures of the real screens with invented apps, for design review.
 "${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.ScreenshotsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/screens.txt"
-grep -q 'OK (1 test)' "$work/screens.txt"
 "${adb_target[@]}" pull "/sdcard/Android/data/$pkg/files/screens" "$RUNNER_TEMP/gc-screens"
+grep -q 'OK (1 test)' "$work/screens.txt"
 event_evidence after-screens

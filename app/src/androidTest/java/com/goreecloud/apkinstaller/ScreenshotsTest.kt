@@ -60,8 +60,10 @@ class ScreenshotsTest {
         return null
     }
     private fun tap(text: String) {
-        var at = find { it.isVisibleToUser && it.text?.toString() == text }
-        while (at != null && !at.isClickable) at = at.parent
+        fun target() = find { it.isVisibleToUser && it.text?.toString() == text }
+        var at = target()
+        repeat(8) { if (at == null) { scroll(); at = target() } }
+        while (at?.isClickable == false) at = at?.parent
         assertTrue("Tap $text", at?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
         SystemClock.sleep(900)
     }
@@ -98,11 +100,11 @@ class ScreenshotsTest {
             shot("apps", tab = "apps", wait = 4000)
             shot("history", tab = "history"); shot("history-dark", dark = true, tab = "history"); shot("history-empty", tab = "history", past = emptyList())
             shot("settings", tab = "settings"); shot("settings-dark", dark = true, tab = "settings")
-            shot("review-fingerprint", review) { scroll(); tap("File fingerprint"); scroll() }
+            shot("review-fingerprint", review) { tap("File fingerprint"); scroll() }
             shot("problem", ScreenState(message = "x", problem = "This is only one part of an app. Open the complete download instead, which is often an APKS, XAPK or APKM file."))
             shot("app-detail", tab = "apps", wait = 4000) { tap("APK Installer") }
-            shot("report", tab = "settings") { scroll(); tap("Report a problem or idea") }
-            shot("about", tab = "settings") { scroll(); tap("About APK Installer") }
+            shot("report", tab = "settings") { tap("Report a problem or idea") }
+            shot("about", tab = "settings") { tap("About APK Installer") }
             try {
                 shell("settings put system font_scale 1.6"); SystemClock.sleep(2500)
                 shot("review-large-text", review); shot("open-large-text")
