@@ -33,7 +33,7 @@ def key(path):
              "-dname", "CN=GoreeCloud disposable split fixture"])
 
 
-def make(root, name, attrs, signing_key):
+def make(root, name, attrs, signing_key, components=""):
     manifest = root / (name + ".xml")
     unsigned = root / (name + "-unsigned.apk")
     aligned = root / (name + "-aligned.apk")
@@ -42,7 +42,7 @@ def make(root, name, attrs, signing_key):
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
         f'package="{PACKAGE}" android:versionCode="42" {attrs}>'
         '<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>'
-        '<application android:hasCode="false" android:allowBackup="false"/>'
+        '<application android:hasCode="false" android:allowBackup="false">' + components + '</application>'
         '</manifest>', encoding="utf-8")
     platform = Path(os.environ["ANDROID_HOME"]) / "platforms/android-37.1/android.jar"
     checked([TOOLS / "aapt2", "link", "-I", platform, "--manifest", manifest, "-o", unsigned])

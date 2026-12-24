@@ -13,6 +13,13 @@ import zipfile
 from test_packageguard_split_set import key, make
 
 
+# Android only lets APK Installer see apps with a launcher entry, so the test app declares one.
+# It has no code and is never opened.
+LAUNCHER = ('<activity android:name="com.goreecloud.apkinstaller.splitfixture.Entry" android:exported="true"><intent-filter>'
+            '<action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/>'
+            '</intent-filter></activity>')
+
+
 def pack(target, members):
     with zipfile.ZipFile(target, "x", zipfile.ZIP_STORED) as z:
         for name, path in members:
@@ -31,7 +38,7 @@ def main():
         key(first)
         key(second)
         base = make(root, "base", 'android:versionName="4.2" android:isSplitRequired="true" '
-                    'android:requiredSplitTypes="base__abi" android:splitTypes=""', first)
+                    'android:requiredSplitTypes="base__abi" android:splitTypes=""', first, LAUNCHER)
         part = 'split="config.{0}" configForSplit="" android:splitTypes="base__abi"'
         x86 = make(root, "x86", part.format("x86_64"), first)
         arm = make(root, "arm", part.format("arm64_v8a"), first)
@@ -48,7 +55,7 @@ def main():
         damaged.write_bytes(raw[:-2] + b"\x01\0x")
         pack(out / "damaged.apks", [("base.apk", damaged), ("x86.apk", x86)])
         stranger = make(root, "stranger", 'android:versionName="4.2" android:isSplitRequired="true" '
-                        'android:requiredSplitTypes="base__abi" android:splitTypes=""', second)
+                        'android:requiredSplitTypes="base__abi" android:splitTypes=""', second, LAUNCHER)
         pack(out / "stranger.apks", [("base.apk", stranger), ("x86.apk", other)])
     print("SPLIT_SETS: built 5 inert sets")
 

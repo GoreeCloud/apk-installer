@@ -695,7 +695,7 @@ class InstallerDeviceTest {
             }
             assertTrue(File(context.cacheDir, "apk-stage").listFiles().orEmpty().isEmpty())
 
-            // Android lets an installer see what it installed, so the review can compare signers.
+            // The set has a launcher entry, so Android lets the review see it and compare signers.
             assertEquals(SignerMatch.SAME, load("complete").signer.match)
             val stranger = load("stranger")
             assertEquals(SignerStatus.CONFIRMED, stranger.signer.status)
