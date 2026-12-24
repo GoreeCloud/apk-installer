@@ -701,11 +701,18 @@ class InstallerDeviceTest {
             assertEquals(SignerStatus.CONFIRMED, stranger.signer.status)
             assertEquals(SignerMatch.DIFFERENT, stranger.signer.match)
             assertTrue(findingsFor(stranger).any { it.level == FindingLevel.STOP && it.title == "Signed by someone else" })
+            ensureFocusedInstaller("Installer focused before the other signer")
             onResumedActivity { InstallController.install(context) }
+            // Android asks first and compares the signer with the installed app afterward.
+            await("Other signer confirmation ticket") { InstallController.state.value.pending }
+            continueFromFocusedInstaller()
+            await("Android system Update button") { tryClickSystemButton("Update") || tryClickSystemButton("Install") }
             await("Android refused an update from another signer") {
                 val s = InstallController.state.value
                 !s.busy && !s.active && s.failure != null
             }
+            assertEquals("Signed by someone else", InstallController.state.value.failure?.title)
+            ensureFocusedInstaller("Installer focused after the refusal")
             checkpoint("Other signer explained as: " + InstallController.state.value.failure?.title)
             assertTrue(shell("pm path " + set).contains("config.x86_64"))
             onResumedActivity { InstallController.clear(context); InstallHistory.clear(context) }
