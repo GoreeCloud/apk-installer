@@ -266,6 +266,10 @@ internal fun SettingsPage(s: SettingsState, historyCount: Int, padding: PaddingV
             if (Build.VERSION.SDK_INT >= 33) SwitchRow("Show in recent apps", "The picture of this app when you switch apps", s.recents) { on -> actions.settings { it.copy(recents = on) } }
             else Soft("Android 13 and later let you hide the picture in recent apps separately. Here, blocking screenshots hides it too.", Modifier.padding(vertical = 8.dp))
         },
+        SettingItem("AI", "AI features", "artificial intelligence goreecloud openrouter key server") {
+            Text("No AI features", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge)
+            Soft("APK Installer doesn't use AI, so there's nothing to connect here. If that changes, it stays off until you connect your own GoreeCloud AI server or OpenRouter key.", Modifier.padding(top = 2.dp, bottom = 8.dp))
+        },
         SettingItem("Support", "Help", "questions faq troubleshooting") { GoRow("Help", "Common questions and fixes") { page = "help" } },
         SettingItem("Support", "Report a problem", "bug issue feedback idea feature request") { GoRow("Report a problem or idea", "You see everything before it's sent") { page = "report" } },
         SettingItem("Support", "Report a security problem", "vulnerability private") {

@@ -17,7 +17,7 @@ fixture=com.goreecloud.apkinstaller.fixture
 launch_fixture=com.goreecloud.apkinstaller.launchfixture
 split_fixture=com.goreecloud.apkinstaller.splitfixture
 sets="${RUNNER_TEMP:?}/gc-split-sets"
-[[ "$(cd "$sets"; sha256sum complete.apks missing.apks mixed.apks | sha256sum | cut -d' ' -f1)" == "${GC_SPLIT_SETS_DIGEST:?}" ]] || exit 2
+[[ "$(cd "$sets"; sha256sum complete.apks missing.apks mixed.apks damaged.apks stranger.apks | sha256sum | cut -d' ' -f1)" == "${GC_SPLIT_SETS_DIGEST:?}" ]] || exit 2
 pkg=com.goreecloud.apkinstaller
 work="$(mktemp -d)"
 # Read only the bounded events tail from the already verified disposable target.
@@ -33,7 +33,7 @@ event_evidence() {
   fi
 }
 cleanup() {
-  "${adb_target[@]}" shell rm -f /data/local/tmp/gc-apk-installer-fixture.apk /data/local/tmp/gc-apk-installer-launch-fixture.apk /data/local/tmp/gc-apk-set-complete.apks /data/local/tmp/gc-apk-set-missing.apks /data/local/tmp/gc-apk-set-mixed.apks >/dev/null 2>&1 || true
+  "${adb_target[@]}" shell rm -f /data/local/tmp/gc-apk-installer-fixture.apk /data/local/tmp/gc-apk-installer-launch-fixture.apk /data/local/tmp/gc-apk-set-complete.apks /data/local/tmp/gc-apk-set-missing.apks /data/local/tmp/gc-apk-set-mixed.apks /data/local/tmp/gc-apk-set-damaged.apks /data/local/tmp/gc-apk-set-stranger.apks >/dev/null 2>&1 || true
   "${adb_target[@]}" uninstall "$split_fixture" >/dev/null 2>&1 || true
   "${adb_target[@]}" uninstall "$fixture" >/dev/null 2>&1 || true
   "${adb_target[@]}" uninstall "$launch_fixture" >/dev/null 2>&1 || true
@@ -54,7 +54,7 @@ if "${adb_target[@]}" shell pm path "$split_fixture" | grep -q '^package:'; then
   echo "Split fixture already present; refusing mutation." >&2; exit 2
 fi
 trap cleanup EXIT
-for name in complete missing mixed; do
+for name in complete missing mixed damaged stranger; do
   "${adb_target[@]}" push "$sets/$name.apks" "/data/local/tmp/gc-apk-set-$name.apks"
 done
 "${adb_target[@]}" push "$bundle/fixture.apk" /data/local/tmp/gc-apk-installer-fixture.apk

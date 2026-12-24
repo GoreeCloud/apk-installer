@@ -16,7 +16,7 @@ No dates or release versions are set. The milestone names are unchanged from the
 
 1. Find out why Play Protect blocked the debug build. No APK is shared before that.
 2. Approve the icon and the new screens, then test them on a phone.
-3. Test changed, rotated and damaged signatures in the app.
+3. Design home screen widgets for approval, and test an app whose key changed.
 4. Choose the right version from APK sets made for many devices.
 
 ## Watch

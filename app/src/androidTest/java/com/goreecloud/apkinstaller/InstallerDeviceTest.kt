@@ -658,6 +658,11 @@ class InstallerDeviceTest {
             assertEquals(FindingLevel.STOP, headline(findingsFor(missing)).level)
             checkpoint("Missing part reported before installation")
 
+            val damaged = load("damaged")
+            assertEquals("Changed after signing", SignerStatus.REFUSED, damaged.signer.status)
+            assertEquals(FindingLevel.STOP, headline(findingsFor(damaged)).level)
+            checkpoint("Broken signature reported before installation")
+
             // The review can't compare signers of every part, so Android must refuse this one.
             val mixed = load("mixed")
             assertEquals(emptyList<String>(), mixed.plan?.missing)
@@ -689,6 +694,20 @@ class InstallerDeviceTest {
                     InstallHistory.entries.value.any { it.packageName == set && !it.succeeded }
             }
             assertTrue(File(context.cacheDir, "apk-stage").listFiles().orEmpty().isEmpty())
+
+            // Android lets an installer see what it installed, so the review can compare signers.
+            assertEquals(SignerMatch.SAME, load("complete").signer.match)
+            val stranger = load("stranger")
+            assertEquals(SignerStatus.CONFIRMED, stranger.signer.status)
+            assertEquals(SignerMatch.DIFFERENT, stranger.signer.match)
+            assertTrue(findingsFor(stranger).any { it.level == FindingLevel.STOP && it.title == "Signed by someone else" })
+            onResumedActivity { InstallController.install(context) }
+            await("Android refused an update from another signer") {
+                val s = InstallController.state.value
+                !s.busy && !s.active && s.failure != null
+            }
+            checkpoint("Other signer explained as: " + InstallController.state.value.failure?.title)
+            assertTrue(shell("pm path " + set).contains("config.x86_64"))
             onResumedActivity { InstallController.clear(context); InstallHistory.clear(context) }
             checkpoint("App in parts installed with only the parts this device needs")
         } finally {

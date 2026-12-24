@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build three inert app sets for the disposable emulator: complete, missing a part, and mixed signers.
+"""Build inert app sets for the disposable emulator: complete, missing a part, mixed signers,
+changed after signing, and the same app from another signer.
 
 No imported APKs, personal keys, network or device access.
 """
@@ -39,7 +40,17 @@ def main():
         pack(out / "complete.apks", [("splits/base.apk", base), ("splits/x86.apk", x86), ("splits/arm.apk", arm), ("splits/en.apk", english)])
         pack(out / "missing.apks", [("base.apk", base), ("en.apk", english)])
         pack(out / "mixed.apks", [("base.apk", base), ("x86.apk", other)])
-    print("SPLIT_SETS: built 3 inert sets")
+        # A one-byte archive comment keeps the file readable but breaks its whole-file signature.
+        raw = base.read_bytes()
+        if raw[-2:] != b"\0\0" or raw[-22:-18] != b"PK\x05\x06":
+            raise RuntimeError("Unexpected archive ending")
+        damaged = root / "damaged.apk"
+        damaged.write_bytes(raw[:-2] + b"\x01\0x")
+        pack(out / "damaged.apks", [("base.apk", damaged), ("x86.apk", x86)])
+        stranger = make(root, "stranger", 'android:versionName="4.2" android:isSplitRequired="true" '
+                        'android:requiredSplitTypes="base__abi" android:splitTypes=""', second)
+        pack(out / "stranger.apks", [("base.apk", stranger), ("x86.apk", other)])
+    print("SPLIT_SETS: built 5 inert sets")
 
 
 if __name__ == "__main__":

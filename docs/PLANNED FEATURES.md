@@ -5,7 +5,8 @@ Nothing here is finished. Parts that already exist are in [implemented features]
 | Priority | Feature | Done when |
 | --- | --- | --- |
 | 1 | **Play Protect finding** | The cause is known and fixed, or Google clears the app |
-| 1 | **Signer tests in the app** | Changed, rotated and damaged signatures are each reported correctly on an emulator |
+| 1 | **One to five home screen widgets** | The drawings are approved, and the real widgets match them in every state |
+| 1 | **Rotated keys** | An app whose key changed with proof is reported correctly on an emulator |
 | 2 | **Signer check for every part** | Each part's signer is shown before installing. Depends on approving a verifier |
 | 2 | **Sets for many devices** | The right version is chosen from a full APKS set, using its own index |
 | 2 | **Recovery** | An installation is picked up correctly after the app is killed |
