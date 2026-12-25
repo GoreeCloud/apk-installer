@@ -15,7 +15,7 @@ No dates or release versions are set. The milestone names are unchanged from the
 ## Next steps
 
 1. Test the icon, every screen and a full installation on the owner's phone. No APK is shared.
-2. Design home screen widgets for approval, and test an app whose key changed.
+2. Test an app whose key changed.
 3. Choose the right version from APK sets made for many devices.
 
 ## Solved

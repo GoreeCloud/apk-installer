@@ -30,7 +30,7 @@ class ContractTest(unittest.TestCase):
         change(root)
         with self.assertRaises(ValueError): inspect(ET.tostring(root))
     def test_baseline(self):
-        self.assertEqual(inspect(ET.tostring(fixture())), {"permissions":2,"components":6,"visibility_queries":2})
+        self.assertEqual(inspect(ET.tostring(fixture())), {"permissions":2,"components":10,"visibility_queries":2})
     def release(self):
         root = fixture()
         app = root.find("application")
@@ -38,7 +38,7 @@ class ContractTest(unittest.TestCase):
         app.remove(app.find("provider[@"+A+"name='androidx.core.content.FileProvider']"))
         return root
     def test_release_baseline(self):
-        self.assertEqual(inspect(ET.tostring(self.release()), True), {"permissions":2,"components":5,"visibility_queries":2})
+        self.assertEqual(inspect(ET.tostring(self.release()), True), {"permissions":2,"components":9,"visibility_queries":2})
     def test_release_refuses_debug_parts(self):
         with self.assertRaises(ValueError): inspect(ET.tostring(fixture()), True)
         for change in (lambda a: a.set(A+"debuggable","true"), lambda a: a.set(A+"testOnly","true")):

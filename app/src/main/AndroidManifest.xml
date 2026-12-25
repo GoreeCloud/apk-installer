@@ -43,5 +43,20 @@
         <activity android:name=".ConfirmationActivity" android:exported="false"
             android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true"/>
         <receiver android:name=".InstallResultReceiver" android:exported="false"/>
+        <!-- Widgets. Only Android itself and this app can reach the receivers and the door. -->
+        <receiver android:name=".WaitingInstallWidget" android:exported="false" android:label="@string/widget_waiting">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_waiting"/>
+        </receiver>
+        <receiver android:name=".LastInstallsWidget" android:exported="false" android:label="@string/widget_last">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_last"/>
+        </receiver>
+        <activity android:name=".WidgetDoorActivity" android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true"/>
+        <!-- The home screen opens this when a widget is added. It checks that the widget is one of ours. -->
+        <activity android:name=".WidgetSetupActivity" android:exported="true" android:excludeFromRecents="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
+        </activity>
     </application>
 </manifest>

@@ -56,8 +56,9 @@ private enum class Tab(val id: String, val label: String) { OPEN("open", "Open")
 
 @Composable
 internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: List<HistoryEntry>, around: Surroundings,
-                          actions: Actions, startTab: String = "open", startPage: String? = null) {
+                          actions: Actions, startTab: String = "open", startPage: String? = null, historyFor: WidgetRequest? = null) {
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    LaunchedEffect(historyFor) { if (historyFor != null) tab = Tab.HISTORY.id }
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val field = state.idleStart && settings.welcomed && tab == Tab.OPEN.id && !wide
     // White status bar icons over the green field, dark ones over light pages.
@@ -80,7 +81,7 @@ internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: 
                 val page: @Composable (PaddingValues) -> Unit = { padding ->
                     when (tab) {
                         Tab.APPS.id -> AppsPage(padding, around, actions, startApp = startPage)
-                        Tab.HISTORY.id -> HistoryPage(history, settings, padding, actions)
+                        Tab.HISTORY.id -> HistoryPage(history, settings, padding, actions, historyFor)
                         Tab.SETTINGS.id -> SettingsPage(settings, history.size, padding, actions, startPage)
                         else -> OpenPage(history, padding, actions, wide) { tab = Tab.HISTORY.id }
                     }

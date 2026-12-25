@@ -14,6 +14,7 @@ This is a development preview (0.1.5-dev), not a release. No APK is published he
 - **Checks the signature through Android** and compares the signer with the app you already have.
 - **Explains permissions**, device requirements and what's inside, and compares the file with a published SHA-256 fingerprint.
 - **Hands the app to Android to install.** Android always asks you to confirm. If it refuses, APK Installer says why and what to try.
+- **Has two home screen widgets**, Waiting install and Last installs, which hide app names until you allow them.
 - **Keeps an install history** on the device, with search, export and an off switch.
 - **Saves a copy of an app you have**, then reads the copy back to check it.
 - **Includes** a first-run introduction, light and dark themes, a screenshot setting, help, and problem reports that you review before sending.

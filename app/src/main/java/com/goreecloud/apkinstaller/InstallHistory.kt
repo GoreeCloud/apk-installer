@@ -7,32 +7,38 @@ import java.net.URLDecoder
 import java.net.URLEncoder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One finished attempt. It stays on the device and is a record, not proof of what is installed now. */
 internal data class HistoryEntry(
     val time: Long, val packageName: String, val label: String, val version: String, val versionCode: Long,
-    val size: Long, val sha256: String, val signer: String, val parts: Int, val status: Int, val reason: String
+    val size: Long, val sha256: String, val signer: String, val parts: Int, val status: Int, val reason: String,
+    /** The version that was replaced, empty for a new app, or null when that is not known. */
+    val previous: String? = null
 ) {
     val succeeded: Boolean get() = status == 0
 }
 
 internal const val HISTORY_LIMIT = 200
-private const val HISTORY_FIELDS = 11
+/** Records from before 0.3.0 have no field for the version that was replaced. */
+private val HISTORY_FIELDS = 11..12
 
 internal fun encodeHistory(e: HistoryEntry): String =
-    listOf(e.time, e.packageName, e.label, e.version, e.versionCode, e.size, e.sha256, e.signer, e.parts, e.status, e.reason)
+    listOf(e.time, e.packageName, e.label, e.version, e.versionCode, e.size, e.sha256, e.signer, e.parts, e.status, e.reason, e.previous?.let { "=$it" } ?: "?")
         .joinToString("\t") { URLEncoder.encode(it.toString(), "UTF-8") }
 
 /** Null for a damaged line, so one bad record never hides the others. */
 internal fun decodeHistory(line: String): HistoryEntry? = runCatching {
     require(line.length <= 8192)
     val f = line.split('\t').map { URLDecoder.decode(it, "UTF-8") }
-    require(f.size == HISTORY_FIELDS)
-    HistoryEntry(f[0].toLong(), f[1], f[2], f[3], f[4].toLong(), f[5].toLong(), f[6], f[7], f[8].toInt(), f[9].toInt(), f[10])
+    require(f.size in HISTORY_FIELDS)
+    HistoryEntry(f[0].toLong(), f[1], f[2], f[3], f[4].toLong(), f[5].toLong(), f[6], f[7], f[8].toInt(), f[9].toInt(), f[10],
+        f.getOrNull(11)?.takeIf { it.startsWith("=") }?.drop(1))
 }.getOrNull()
 
 internal fun searchHistory(entries: List<HistoryEntry>, query: String): List<HistoryEntry> {
@@ -62,17 +68,21 @@ internal object InstallHistory {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val mutable = MutableStateFlow<List<HistoryEntry>>(emptyList())
     val entries = mutable.asStateFlow()
+    private val broken = MutableStateFlow(false)
+    /** The file is there but could not be read. */
+    val unreadable = broken.asStateFlow()
     private var loaded = false
 
     private fun file(c: Context) = AtomicFile(File(c.filesDir, "history.tsv"))
 
     private fun read(c: Context) {
         if (loaded) return
+        val source = file(c)
         mutable.value = runCatching {
-            file(c).openRead().bufferedReader().useLines { lines ->
+            source.openRead().bufferedReader().useLines { lines ->
                 lines.take(HISTORY_LIMIT).mapNotNull(::decodeHistory).toList()
             }
-        }.getOrDefault(emptyList())
+        }.onFailure { broken.value = source.baseFile.exists() }.getOrDefault(emptyList())
         loaded = true
     }
 
@@ -83,12 +93,15 @@ internal object InstallHistory {
             stream.write(entries.joinToString("\n") { encodeHistory(it) }.toByteArray())
             target.finishWrite(stream)
             mutable.value = entries
+            broken.value = false
         } catch (e: Exception) {
             target.failWrite(stream)
         }
     }
 
     fun load(c: Context) { scope.launch { read(c) } }
+    /** Returns once the records have been read. */
+    suspend fun settle(c: Context) = withContext(scope.coroutineContext.minusKey(Job)) { read(c) }
     fun add(c: Context, entry: HistoryEntry) {
         scope.launch { read(c); write(c, (listOf(entry) + mutable.value).take(HISTORY_LIMIT)) }
     }

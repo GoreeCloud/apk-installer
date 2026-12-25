@@ -142,9 +142,14 @@ internal fun HistoryRow(e: HistoryEntry, onClick: (() -> Unit)?) {
 }
 
 @Composable
-internal fun HistoryPage(entries: List<HistoryEntry>, settings: SettingsState, padding: PaddingValues, actions: Actions) {
+internal fun HistoryPage(entries: List<HistoryEntry>, settings: SettingsState, padding: PaddingValues, actions: Actions, request: WidgetRequest? = null) {
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by remember { mutableStateOf<HistoryEntry?>(null) }
+    // A tap on a widget opens one record, once. The records may still be loading.
+    var opened by remember(request) { mutableStateOf(request?.time == null) }
+    LaunchedEffect(request, entries) {
+        if (!opened) entries.firstOrNull { it.time == request?.time }?.let { chosen = it; opened = true }
+    }
     var ask by rememberSaveable { mutableStateOf(false) }
     chosen?.let { e ->
         HistoryDetail(e, { chosen = null }, { actions.removeEntry(e); chosen = null }, padding)
@@ -194,6 +199,7 @@ private fun HistoryDetail(e: HistoryEntry, onBack: () -> Unit, onRemove: () -> U
         Column(Modifier.padding(vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Fact("When", formatDate(e.time))
             Fact("Version", e.version)
+            e.previous?.let { Fact("Before", it.ifEmpty { "Not installed" }) }
             Fact("Size", Formatter.formatFileSize(context, e.size))
             Fact("Parts", e.parts.toString())
             if (!e.succeeded) Fact("Android's code", explainFailure(e.status, e.reason).code)
@@ -297,6 +303,7 @@ private val questions = listOf(
     "What does a valid signature tell me?" to "The file hasn't changed since it was signed. For an update, it also shows whether the same signer made it. It doesn't tell you who the signer really is or whether the app is safe.",
     "Why does it say an app is new or hidden?" to "Android hides some installed apps from other apps. APK Installer doesn't ask to see them all, so it can't always tell.",
     "Which files can I open?" to "APK files, and APKS, XAPK, APKM and ZIP files that hold one app in several parts. Encrypted APKM files and app bundles (AAB) can't be installed.",
+    "How do I add a widget?" to "Touch and hold an empty place on your home screen, choose Widgets, then APK Installer. Each widget hides app names until you allow them for that widget. To change that later, touch and hold the widget and choose its settings.",
     "Why did an XAPK game not start?" to "Some games keep their data in separate OBB files. APK Installer can't copy those. The game may download them when it starts.",
     "Why can't I go back to an older version?" to "Android refuses to replace an app with an older version. Removing the newer one first would erase its data.",
     "Does it check for malware?" to "No. It shows facts about the file. Google Play Protect and Android run their own checks. Keep them on."
@@ -371,7 +378,7 @@ private fun AboutPage(back: () -> Unit, padding: PaddingValues, actions: Actions
 @Composable
 private fun ChangesPage(back: () -> Unit, padding: PaddingValues) = SubPage("What's new", back, padding) {
     Text(BuildConfig.VERSION_NAME, Modifier.padding(vertical = 8.dp).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-    listOf("A new look, in light and dark", "Installs apps that come in several parts", "Plain summary of what to check before you install",
+    listOf("Two home screen widgets: Waiting install and Last installs", "A new look, in light and dark", "Installs apps that come in several parts", "Plain summary of what to check before you install",
         "Signature check, and a comparison with the app you have", "Permissions explained in plain words", "Reasons and next steps when Android refuses an app",
         "Install history with search and export", "Save a copy of an app you have", "Settings, help and problem reports").forEach {
         Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

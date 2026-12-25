@@ -2,6 +2,14 @@
 
 No version has been released.
 
+## 0.3.0-dev — 2026-12-25, not released
+
+**New**
+
+- Two home screen widgets. Waiting install shows an installation that needs you and continues it. Last installs shows the newest results.
+- Widgets hide app names until you allow them for each one.
+- History keeps the version that was replaced, for installs from now on.
+
 ## 0.2.0-dev — 2026-12-24, not released
 
 **New**

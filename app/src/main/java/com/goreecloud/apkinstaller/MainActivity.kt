@@ -25,6 +25,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private var launchRefresh by mutableIntStateOf(0)
     private var around by mutableStateOf(Surroundings())
+    private var asked by mutableStateOf<WidgetRequest?>(null)
+    private var historyFor by mutableStateOf<WidgetRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,6 +55,19 @@ class MainActivity : ComponentActivity() {
             val canOpen = remember(completed, launchRefresh) { completed?.let { installedAppLaunchIntent(this, it) != null } == true }
             LaunchedEffect(completed) { around = around.copy(openFailed = false) }
             LaunchedEffect(state.pending) { around = around.copy(confirmFailed = false) }
+            // A widget asked for something. The screen may have changed since it was drawn, so check again.
+            LaunchedEffect(asked) {
+                val request = asked ?: return@LaunchedEffect
+                asked = null
+                val free = !state.busy && !state.active && state.preview == null
+                when (request.act) {
+                    WidgetAct.CONTINUE -> if (state.pending && !InstallController.continueConfirmation(this@MainActivity)) around = around.copy(confirmFailed = true)
+                    WidgetAct.CHOOSE -> if (free) picker.launch(arrayOf("*/*"))
+                    WidgetAct.OPEN_RESULT -> if (completed != null && !openCompletedApp(this@MainActivity, completed)) around = around.copy(openFailed = true)
+                    WidgetAct.HISTORY -> if (free) { InstallController.clear(applicationContext); historyFor = request }
+                    WidgetAct.OPEN_APP, WidgetAct.HISTORY_ON -> Unit
+                }
+            }
             InstallerTheme(dark) {
                 InstallerApp(state, settings, history, around.copy(canOpen = canOpen), Actions(
                     choose = { picker.launch(arrayOf("*/*")) },
@@ -84,7 +99,7 @@ class MainActivity : ComponentActivity() {
                     appInfo = { go(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$it"))) },
                     link = { go(Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
                     copy = { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("APK Installer", it)) }
-                ))
+                ), historyFor = historyFor)
             }
         }
     }
@@ -119,6 +134,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         launchRefresh++
+        WidgetRequests.take()?.let { asked = it }
         InstallController.refreshInstallPermission(applicationContext)
     }
 

@@ -1,0 +1,8 @@
+<resources>
+    <string name="widget_waiting">Waiting install</string>
+    <string name="widget_waiting_help">Continue an installation that needs you</string>
+    <string name="widget_last">Last installs</string>
+    <string name="widget_last_help">What was installed, and what was not</string>
+    <string name="widget_no_action">No action needed</string>
+    <string name="widget_loading">Loading</string>
+</resources>
