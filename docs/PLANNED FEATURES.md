@@ -4,8 +4,6 @@ Nothing here is finished. Parts that already exist are in [implemented features]
 
 | Priority | Feature | Done when |
 | --- | --- | --- |
-| 1 | **Rotated keys** | An app whose key changed with proof is reported correctly on an emulator |
-| 2 | **Signer check for every part** | Each part's signer is shown before installing. Depends on approving a verifier |
 | 2 | **Sets for many devices** | The right version is chosen from a full APKS set, using its own index |
 | 2 | **Recovery** | An installation is picked up correctly after the app is killed |
 | 3 | **Full inspection:** manifest, components, libraries and known trackers | Results match reference tools on test APKs, with coverage limits stated |

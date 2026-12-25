@@ -2,7 +2,7 @@
 
 Android only. Development preview 0.4.0-dev.
 
-**Evidence:** hosted checks run on every pull request. They cover unit tests, lint, the APK permission check, and tests on an Android 15 (API 35) emulator. See the [Actions page](https://github.com/GoreeCloud/apk-installer/actions) for the exact commit. Nothing in 0.2.0-dev has been tested on a phone.
+**Evidence:** hosted checks run on every pull request. They cover unit tests, lint, the APK permission check, and tests on an Android 15 (API 35) emulator. See the [Actions page](https://github.com/GoreeCloud/apk-installer/actions) for the exact commit. On a phone, only the update, the first start and one screen have been checked since 0.2.0-dev.
 
 | Feature | Evidence | Known limits |
 | --- | --- | --- |
@@ -10,8 +10,9 @@ Android only. Development preview 0.4.0-dev.
 | Private copy, structure check and SHA-256 | Unit tests | Not a malware check |
 | Install, cancel and check status through Android | Emulator, with refusal, cancellation and success | Recovery after the app is killed is not proven |
 | Install an app in several parts | Unit tests; emulator: only the needed parts were installed | One app and one version for each file. Sets for many devices at once are refused |
-| Refuse incomplete or mixed sets | Emulator: a missing part is reported before installing, and Android refused parts from different signers | APK Installer checks the main part's signer. Android checks that all parts match |
-| Signature check and signer comparison | Unit tests; emulator for a valid signature, a file changed after signing, the same signer and a different signer | A rotated key is not yet tested in the app |
+| Refuse incomplete or mixed sets | Emulator: a missing part is reported before installing, and Android refused parts from different signers | |
+| Signer check for every part before installing | Unit tests; emulators from Android 8 to 16: matching parts, a part from another signer, a part changed after signing and a changed key. Android's own answers also checked on a phone with Android 17 | Android 16 and later show who signed a wrong part. Android 11 to 15 show only which part is wrong. Android 8 to 10 can't compare before installing, and the review says so |
+| Signature check and signer comparison | Unit tests; emulator for a valid signature, a file changed after signing, the same signer, a different signer and a key changed with proof | A changed key was checked in the app on Android 15 only |
 | Summary of what to check | Unit tests | Shows facts, never a safety verdict |
 | Permissions in plain words and comparison | Unit tests; emulator | Permissions without plain words show their Android name |
 | Failure explanations | Unit tests; emulator for one refusal and one cancellation | Android sometimes gives no reason |

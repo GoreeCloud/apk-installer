@@ -7,7 +7,7 @@ No version has been released.
 **New**
 
 - Checks who signed every part of an app before you install it, and names a part that doesn't match.
-- Recognizes an update whose key changed with proof, now tested with a real key change.
+- Recognizes an update whose key changed with proof, now tested in the app with throwaway keys.
 
 ## 0.3.0-dev — 2026-12-25, not released
 
