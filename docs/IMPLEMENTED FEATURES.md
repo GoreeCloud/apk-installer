@@ -20,8 +20,12 @@ Android only. Development preview 0.2.0-dev.
 | Open the installed app | Emulator | Only apps with a launcher screen |
 | Introduction, themes, settings, help, reports and About | Rendered on the emulator in light and dark, with large text and at tablet size | No screen reader test yet |
 | Refuse unexpected permissions or components in a build | Script tests; every build | Covers the debug and the release build |
-| Release build without debug, test or unused parts | Script tests; emulator: it starts and reviews an app file | Has no signature, so it can't be installed. Installing an app with it is not tested |
-| Move from the debug signature to the app's own key | Emulator, with a throwaway key: settings are kept, and the debug key is refused afterwards | Android 9 or later. Not yet done on a phone |
+| Release build without debug, test or unused parts | Script tests; emulator: it starts and reviews an app file | Installing an app with it is not tested |
+| Move from the debug signature to the app's own key | Emulator, with a throwaway key; one phone with Android 17 on December 25, 2026, with the real key: its data was kept, and the debug key is refused | Android 9 or later. The signed copy was made for that phone and is not a download |
+
+## Signing key
+
+The app has its own key since December 25, 2026. Certificate SHA-256: `6402c6d742628f7681ff5654611eaa6eefc1621254689b8e26794c2a3ae3272f`. Builds from GitHub are never signed with it.
 
 ## Open problem
 

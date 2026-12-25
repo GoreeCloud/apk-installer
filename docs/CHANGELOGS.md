@@ -18,7 +18,7 @@ No version has been released.
 
 **Changed**
 
-- A release build without debug, test or unused parts, about 1.5 MB instead of 13 MB. It has no signature yet.
+- A release build without debug, test or unused parts, about 1.5 MB instead of 13 MB. The app has its own signing key.
 - Every screen is redesigned in light and dark, with a navigation bar on phones and a rail on wide screens.
 - New app icon, See through the parcel, and a matching splash screen.
 - Also opens APKM and XAPK files by type, and accepts shared ZIP and general files.
