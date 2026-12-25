@@ -5,9 +5,9 @@ No dates or release versions are set. The milestone names are unchanged from the
 | Milestone | Goal | Status |
 | --- | --- | --- |
 | APK-01 | Inspect and install a single APK | In progress |
-| APK-02 | App bundles and split APKs | In progress: analysis only |
-| APK-03 | Signatures, permissions and device matching | In progress: no signature check in the app |
-| APK-04 | Library, history and diagnostics | Planned |
+| APK-02 | App bundles and split APKs | In progress: one app per file installs |
+| APK-03 | Signatures, permissions and device matching | In progress: signature, permission and device checks are in the app |
+| APK-04 | Library, history and diagnostics | In progress: history, saved copies and failure help |
 | APK-05 | Optional advanced modes | Planned |
 | APK-06 | GoreeCloud integrations | Planned |
 | APK-07 | Release qualification | Planned |
@@ -15,12 +15,13 @@ No dates or release versions are set. The milestone names are unchanged from the
 ## Next steps
 
 1. Find out why Play Protect blocked the debug build. No APK is shared before that.
-2. Approve the signature verifier and connect it to the app.
-3. Install a split APK set on an emulator, with a refusal test for each bad set.
+2. Test the approved icon and screens on a phone.
+3. Design home screen widgets for approval, and test an app whose key changed.
+4. Choose the right version from APK sets made for many devices.
 
-## Watch
+## Solved
 
-The emulator install job failed on December 12, 2026, before the move, and passed on December 24 with the same app code. The cause of the failure was not found, so it may come back.
+The emulator job failed now and then, first on December 12, 2026. Android's own home screen froze while a slow test emulator started, and its "not responding" window covered the app. The job now restarts that home screen first, uses a faster emulator, and fails if APK Installer itself freezes or crashes.
 
 ## Release gates
 

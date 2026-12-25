@@ -11,7 +11,8 @@
             <category android:name="android.intent.category.INFO"/>
         </intent>
     </queries>
-    <application android:label="APK Installer" android:theme="@android:style/Theme.Material.NoActionBar"
+    <application android:label="APK Installer" android:icon="@mipmap/ic_launcher" android:theme="@style/Theme.Installer"
+        android:enableOnBackInvokedCallback="true"
         android:allowBackup="false" android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
@@ -22,12 +23,21 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="application/vnd.android.package-archive" android:scheme="content"/>
+                <data android:scheme="content"/>
+                <data android:mimeType="application/vnd.android.package-archive"/>
+                <data android:mimeType="application/vnd.apkm"/>
+                <data android:mimeType="application/xapk-package-archive"/>
+                <data android:mimeType="application/x-xapk-package-archive"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/vnd.android.package-archive"/>
+                <data android:mimeType="application/vnd.apkm"/>
+                <data android:mimeType="application/xapk-package-archive"/>
+                <data android:mimeType="application/x-xapk-package-archive"/>
+                <data android:mimeType="application/zip"/>
+                <data android:mimeType="application/octet-stream"/>
             </intent-filter>
         </activity>
         <activity android:name=".ConfirmationActivity" android:exported="false"

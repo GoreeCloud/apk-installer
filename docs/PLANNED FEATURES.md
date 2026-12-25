@@ -5,16 +5,18 @@ Nothing here is finished. Parts that already exist are in [implemented features]
 | Priority | Feature | Done when |
 | --- | --- | --- |
 | 1 | **Play Protect finding** | The cause is known and fixed, or Google clears the app |
-| 1 | **PackageGuard:** signature and signer checks | Valid, changed, rotated and tampered signatures are each reported correctly; unknown is never shown as verified. Depends on approving a verifier |
-| 2 | **SplitEngine:** install apps made of several APKs | A matching set installs on an emulator; missing, mixed and tampered sets are refused. Depends on PackageGuard |
-| 2 | **InstallDoctor:** plain explanations when an install fails | Common Android failure codes each have a cause and a next step, with the original status kept |
-| 3 | **DeepScan:** full manifest, components, libraries and known trackers | Results match reference tools on test APKs, with coverage limits stated |
-| 3 | **PackageVault:** a local library of APKs you choose | Search, tags, duplicates and export work, and deletion affects only chosen files |
-| 3 | **PackageTimeline:** install history | Search, export and clearing work, and nothing leaves the phone |
-| 3 | **SmartInstall:** queues, batches and recovery | A queue survives the app being closed; Android still confirms each install where required |
-| 4 | **TrustProfile and InstallRules:** publishers you trust and your own checks | Trust is explicit and removable, and rules never skip Android's confirmation |
+| 1 | **One to five home screen widgets** | The drawings are approved, and the real widgets match them in every state |
+| 1 | **Rotated keys** | An app whose key changed with proof is reported correctly on an emulator |
+| 2 | **Signer check for every part** | Each part's signer is shown before installing. Depends on approving a verifier |
+| 2 | **Sets for many devices** | The right version is chosen from a full APKS set, using its own index |
+| 2 | **Recovery** | An installation is picked up correctly after the app is killed |
+| 3 | **Full inspection:** manifest, components, libraries and known trackers | Results match reference tools on test APKs, with coverage limits stated |
+| 3 | **A local library** of APKs you choose | Tags, duplicates and export work, and deletion affects only chosen files |
+| 3 | **Queues** | Several files are reviewed in turn, and Android still confirms each one |
+| 3 | **OBB game data** | Data files are copied where Android allows it, or the reason is explained |
+| 4 | **Publishers you trust and your own checks** | Trust is explicit and removable, and rules never skip Android's confirmation |
 | 4 | **Optional advanced modes:** Shizuku, ADB and root | Off by default, each with its own consent, denial and removal tests |
 
-Every release also needs settings, onboarding, a support center, bug reports, an About page, update information, an approved icon, accessibility checks, and tablet and foldable layouts.
+A release also needs tests on real phones and with a screen reader, update information, and a signed APK.
 
 The app will not promise silent installs, backup of other apps' private data, or unrestricted downgrades.

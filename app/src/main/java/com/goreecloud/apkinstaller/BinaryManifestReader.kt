@@ -213,7 +213,8 @@ private class BinaryManifest(private val data: ByteArray) {
         fun get(name: String, ns: String? = null) = attrs[Key(ns, name)]
         val pkg = requireNotNull(get("package")).literal()
         val split = get("split")?.literal()
-        val config = get("configForSplit")?.literal()
+        // Build tools write an empty target for parts that belong to the base.
+        val config = get("configForSplit")?.literal()?.ifEmpty { null }
         val feature = get("isFeatureSplit", ANDROID_NS)?.boolean() ?: false
         val low = requireNotNull(get("versionCode", ANDROID_NS)).integer()
         val high = get("versionCodeMajor", ANDROID_NS)?.integer() ?: 0L
@@ -228,6 +229,13 @@ private class BinaryManifest(private val data: ByteArray) {
             (role != SplitRole.CONFIGURATION || dependencies.isEmpty()))
         ensure(pkg.length in 1..255 && split?.length?.let { it in 1..160 } != false &&
             config?.length?.let { it in 1..160 } != false && dependencies.all { it.length in 1..160 })
-        return SplitDescriptor(pkg, (high shl 32) or low, split, role, dependencies.toList(), config)
+        fun types(name: String): List<String> {
+            val value = get(name, ANDROID_NS)?.literal().orEmpty()
+            ensure(value.length <= 4096)
+            return value.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        }
+        return SplitDescriptor(pkg, (high shl 32) or low, split, role, dependencies.toList(), config,
+            types("splitTypes"), types("requiredSplitTypes"),
+            get("isSplitRequired", ANDROID_NS)?.boolean() ?: false)
     }
 }

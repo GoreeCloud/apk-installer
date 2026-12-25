@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import java.io.File
@@ -16,26 +17,48 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** One staged APK that can be written to Android's install session. */
+internal data class InstallPart(val member: String, val file: File, val receipt: CopyReceipt)
+
+/** [receipt] describes the file the person opened. [parts] are the APKs taken from it. */
 internal data class PackagePreview(val file: File, val packageName: String, val version: String,
     val minSdk: Int, val targetSdk: Int, val receipt: CopyReceipt, val label: String = packageName,
     val incomingVersionCode: Long? = null, val installedVersionCode: Long? = null,
     val installedVersionName: String? = null,
     val incomingPermissions: List<String>? = null, val installedPermissions: List<String>? = null,
-    val nativeAbis: List<String>? = null)
-internal data class ArchivePreview(val inventory: ArchiveInventory, val receipt: CopyReceipt)
-private data class ImportPreview(val apk: PackagePreview? = null, val archive: ArchivePreview? = null)
+    val nativeAbis: List<String>? = null,
+    val parts: List<InstallPart> = listOf(InstallPart("base.apk", file, receipt)),
+    val plan: PartPlan? = null, val stagedDir: File? = null,
+    val signer: SignerReview = SignerReview(), val contents: PackageContents? = null,
+    val icon: Bitmap? = null, val extraDataFiles: Int = 0) {
+    /** The parts that will be sent to Android, base first. */
+    val chosen: List<InstallPart> get() = plan?.selected?.sortedBy { it.kind.ordinal }
+        ?.mapNotNull { choice -> parts.firstOrNull { it.member == choice.member } } ?: parts
+    val installSize: Long get() = chosen.sumOf { it.receipt.size }
+
+    /** Delete only files this app staged. */
+    fun discard() {
+        file.delete()
+        parts.forEach { it.file.delete() }
+        stagedDir?.delete()
+    }
+}
+internal data class ArchivePreview(val inventory: ArchiveInventory, val receipt: CopyReceipt, val problem: String? = null)
+internal data class ImportPreview(val apk: PackagePreview? = null, val archive: ArchivePreview? = null)
 internal data class ScreenState(val busy: Boolean = false, val preview: PackagePreview? = null,
     val message: String = "Choose an APK or package archive to inspect.", val pending: Boolean = false, val active: Boolean = false,
-    val archive: ArchivePreview? = null, val subject: SubmissionSubject? = null)
+    val archive: ArchivePreview? = null, val subject: SubmissionSubject? = null,
+    val problem: String? = null, val failure: FailureHelp? = null)
 
 @Suppress("DEPRECATION")
-private fun numericVersion(info: PackageInfo): Long? =
+internal fun numericVersion(info: PackageInfo): Long? =
     (if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong())
         .takeIf { it >= 0L }
 
 internal object InstallController {
-    private const val SOURCE_REQUIRED = "Allow APK Installer as an installation source in Android settings, then explicitly select Install again."
-    private const val SOURCE_ALLOWED = "Installation source allowed. Select Install to continue. Signature trust has not been established."
+    internal const val SUCCESS = "Android reported successful installation."
+    internal const val SOURCE_REQUIRED = "Allow APK Installer as an installation source in Android settings, then explicitly select Install again."
+    internal const val SOURCE_ALLOWED = "Installation source allowed. Select Install to continue. Signature trust has not been established."
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mutable = MutableStateFlow(ScreenState())
     val state = mutable.asStateFlow()
@@ -51,7 +74,8 @@ internal object InstallController {
     }.getOrNull()
 
     private fun SharedPreferences.Editor.withSubject(subject: SubmissionSubject?): SharedPreferences.Editor =
-        remove("submitted_package").remove("submitted_label").remove("submitted_version").remove("submitted_code").apply {
+        remove("submitted_package").remove("submitted_label").remove("submitted_version").remove("submitted_code")
+            .remove("submitted_record").remove("status_code").remove("status_detail").apply {
             if (subject != null) {
                 putString("submitted_package", subject.packageName)
                 putString("submitted_label", subject.label)
@@ -74,7 +98,12 @@ internal object InstallController {
         initialized = true
         reconcile(c)
         // Fixed private cache only. Do not retain external URI permissions.
-        File(c.cacheDir, "apk-stage").listFiles()?.filter { it.isFile }?.forEach { it.delete() }
+        File(c.cacheDir, "apk-stage").listFiles()?.forEach { left ->
+            if (left.isDirectory && left.name.startsWith("split-analysis-"))
+                left.listFiles()?.filter { it.isFile }?.forEach { it.delete() }
+            left.delete()
+        }
+        InstallHistory.load(c)
     }
     private fun reconcile(c: Context) {
         val p = prefs(c)
@@ -90,63 +119,27 @@ internal object InstallController {
         } else if (id >= 0) {
             mutable.value = ScreenState(message = "Earlier installation outcome unavailable. Check Android app settings.")
         } else if (saved != null) {
-            val terminal = saved == "Android reported successful installation." ||
-                saved.startsWith("Android reported installation failure or cancellation (status ")
-            mutable.value = ScreenState(message = saved, subject = if (terminal) readSubject(p) else null)
+            val failed = saved.startsWith("Android reported installation failure or cancellation (status ")
+            mutable.value = ScreenState(message = saved, subject = if (saved == SUCCESS || failed) readSubject(p) else null,
+                failure = if (failed) explainFailure(p.getInt("status_code", 1), p.getString("status_detail", null)) else null)
         }
         else mutable.value = ScreenState()
     }
     fun import(c: Context, uri: Uri) {
         if (mutable.value.busy || mutable.value.active) return
-        mutable.value.preview?.file?.delete()
+        mutable.value.preview?.discard()
         mutable.value = ScreenState(busy = true, message = "Inspecting package…")
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    require(uri.scheme == "content") { "Select a file using Android's file picker." }
-                    val dir = File(c.cacheDir, "apk-stage").apply { mkdirs() }
-                    val file = File.createTempFile("import-", ".apk", dir)
-                    try {
-                        val receipt = c.contentResolver.openInputStream(uri)?.use { input ->
-                            file.outputStream().use { copyBounded(input, it) }
-                        } ?: error("Cannot open selected file.")
-                        val inventory = inspectArchive(file)
-                        if (inventory.kind != ArchiveKind.APK) {
-                            file.delete()
-                            return@runCatching ImportPreview(archive = ArchivePreview(inventory, receipt))
-                        }
-                        validateApkStructure(file)
-                        @Suppress("DEPRECATION")
-                        val info = c.packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_PERMISSIONS)
-                            ?: error("Android could not parse this APK.")
-                        val app = info.applicationInfo ?: error("Missing application metadata.")
-                        require(app.minSdkVersion <= Build.VERSION.SDK_INT) { "This APK needs a newer Android version." }
-                        // Read label from the privately staged archive; never treat it as signer identity.
-                        app.sourceDir = file.absolutePath
-                        app.publicSourceDir = file.absolutePath
-                        val label = safePackageLabel(runCatching { app.loadLabel(c.packageManager) }.getOrNull(), info.packageName)
-                        // Query only the selected package. Android may hide installed packages;
-                        // a failed lookup is unavailable evidence, never proof of absence.
-                        @Suppress("DEPRECATION")
-                        val installed = runCatching {
-                            c.packageManager.getPackageInfo(info.packageName, PackageManager.GET_PERMISSIONS)
-                        }.getOrNull()
-                        ImportPreview(apk = PackagePreview(file, info.packageName,
-                            safePackageLabel(info.versionName, "Unknown"),
-                            app.minSdkVersion, app.targetSdkVersion, receipt, label,
-                            numericVersion(info), installed?.let(::numericVersion),
-                            installed?.let { safePackageLabel(it.versionName, "Unknown") },
-                            permissionNames(info.requestedPermissions),
-                            installed?.let { permissionNames(it.requestedPermissions) }, inventory.nativeAbis))
-                    } catch (e: Exception) { file.delete(); throw e }
-                }
+                runCatching { ApkInspector.inspect(c, uri) }
             }
             mutable.value = result.fold(
                 onSuccess = {
                     if (it.archive != null) ScreenState(archive = it.archive, message = "Read-only archive inventory. Installation is not available for this format.")
                     else ScreenState(preview = it.apk, message = "Ready for Android installation review. Signature trust has not been established.")
                 },
-                onFailure = { ScreenState(message = "Cannot inspect this file. " + (it as? IllegalArgumentException)?.message.orEmpty()) }
+                onFailure = { ScreenState(message = "Cannot inspect this file.",
+                    problem = (it as? IllegalArgumentException)?.message ?: "The file couldn't be read. It may be damaged.") }
             )
         }
     }
@@ -172,11 +165,15 @@ internal object InstallController {
         }
         val sessions = owned(c)
         if (sessions == null || sessions.isNotEmpty()) {
-            preview.file.delete()
+            preview.discard()
             reconcile(c)
             return
         }
         val subject = SubmissionSubject.from(preview.packageName, preview.label, preview.version, preview.incomingVersionCode)
+        val record = HistoryEntry(System.currentTimeMillis(), preview.packageName, preview.label, preview.version,
+            preview.incomingVersionCode ?: -1L, preview.installSize, preview.receipt.sha256,
+            preview.signer.certificates.joinToString(","), preview.chosen.size, -1, "")
+        ReviewedIcon.keep(preview.packageName, preview.icon)
         mutable.value = prior.copy(busy = true, message = "Preparing Android installation…")
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -184,7 +181,11 @@ internal object InstallController {
                     val installer = c.packageManager.packageInstaller
                     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                     params.setAppPackageName(preview.packageName)
-                    params.setSize(preview.receipt.size)
+                    val chosen = preview.chosen
+                    check(chosen.isNotEmpty()) { "Nothing to install." }
+                    params.setSize(chosen.sumOf { it.receipt.size })
+                    params.setInstallReason(PackageManager.INSTALL_REASON_USER)
+                    if (Build.VERSION.SDK_INT >= 33) params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE)
                     if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
                     val id = installer.createSession(params)
                     val token = UUID.randomUUID().toString()
@@ -193,16 +194,21 @@ internal object InstallController {
                         // including the small gap between createSession and this durable write.
                         check(prefs(c).edit().putInt("id", id).putString("token", token)
                             .putBoolean("awaiting_confirmation", false)
-                            .putString("status", "Preparing Android installation.").withSubject(subject).commit())
+                            .putString("status", "Preparing Android installation.").withSubject(subject)
+                            .putString("submitted_record", encodeHistory(record)).commit())
                         installer.openSession(id).use { session ->
-                            val receipt = preview.file.inputStream().use { input ->
-                                session.openWrite("base.apk", 0, preview.receipt.size).use { output ->
-                                    val r = copyBounded(input, output)
-                                    session.fsync(output)
-                                    r
+                            // Names inside the session are ours, never taken from the archive.
+                            chosen.forEachIndexed { index, part ->
+                                val name = if (index == 0) "base.apk" else "part-$index.apk"
+                                val receipt = part.file.inputStream().use { input ->
+                                    session.openWrite(name, 0, part.receipt.size).use { output ->
+                                        val r = copyBounded(input, output)
+                                        session.fsync(output)
+                                        r
+                                    }
                                 }
+                                require(receipt == part.receipt) { "Staged package changed." }
                             }
-                            require(receipt == preview.receipt) { "Staged package changed." }
                             val callback = Intent(c, InstallResultReceiver::class.java)
                                 .setAction("com.goreecloud.apkinstaller.INSTALL_RESULT")
                                 .setData(Uri.parse("apkinstaller://session/$id/$token"))
@@ -215,13 +221,13 @@ internal object InstallController {
                         // Do not clear identity or claim cancellation after an ambiguous commit.
                         runCatching { installer.abandonSession(id) }
                         throw e
-                    } finally { preview.file.delete() }
+                    } finally { preview.discard() }
                 }
             }
             if (mutable.value.busy) {
                 if (result.isSuccess) mutable.value = ScreenState(active = true, subject = subject, message = "Waiting for Android installation review…")
                 else {
-                    preview.file.delete()
+                    preview.discard()
                     reconcile(c)
                     if (!mutable.value.active) mutable.value = ScreenState(message = "Installation submission failed or outcome unavailable. No automatic retry.")
                 }
@@ -257,10 +263,17 @@ internal object InstallController {
         } else {
             ConfirmationTicket.cancel(c, id, token)
             heldConfirmation = null
-            val message = if (status == PackageInstaller.STATUS_SUCCESS) "Android reported successful installation."
+            val message = if (status == PackageInstaller.STATUS_SUCCESS) SUCCESS
                 else "Android reported installation failure or cancellation (status $status)."
-            p.edit().remove("id").remove("token").remove("awaiting_confirmation").putString("status", message).commit()
-            mutable.value = ScreenState(message = message, subject = readSubject(p))
+            // Android's text can quote the APK, so keep a short, cleaned copy only.
+            val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)?.let { safePackageLabel(it, "") }
+            val record = p.getString("submitted_record", null)?.let(::decodeHistory)
+            p.edit().remove("id").remove("token").remove("awaiting_confirmation").remove("submitted_record")
+                .putString("status", message).putInt("status_code", status).putString("status_detail", detail).commit()
+            mutable.value = ScreenState(message = message, subject = readSubject(p),
+                failure = if (status == PackageInstaller.STATUS_SUCCESS) null else explainFailure(status, detail))
+            if (record != null && AppSettings.keepHistory(c)) InstallHistory.add(c,
+                record.copy(time = System.currentTimeMillis(), status = status, reason = failureReason(detail).orEmpty()))
         }
     }
     fun continueConfirmation(c: Context): Boolean {
@@ -289,10 +302,18 @@ internal object InstallController {
         reconcile(c)
         if (mutable.value.active) mutable.value = mutable.value.copy(message = "Cancellation requested. Android has not confirmed the outcome.")
     }
+    /** Include or leave out an optional part of the reviewed app. */
+    fun togglePart(member: String) {
+        val now = mutable.value
+        val preview = now.preview ?: return
+        val plan = preview.plan ?: return
+        if (now.busy || now.active) return
+        runCatching { togglePart(plan, member) }.onSuccess { mutable.value = now.copy(preview = preview.copy(plan = it)) }
+    }
     fun clear(c: Context) {
         val old = mutable.value
         if (old.busy || old.active) return
-        old.preview?.file?.delete()
+        old.preview?.discard()
         val p = prefs(c)
         val id = p.getInt("id", -1)
         val token = p.getString("token", null)

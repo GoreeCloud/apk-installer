@@ -11,7 +11,11 @@ internal data class SplitDescriptor(
     val splitName: String?,
     val role: SplitRole,
     val requiredFeatures: List<String> = emptyList(),
-    val configForSplit: String? = null
+    val configForSplit: String? = null,
+    /** What this APK provides and needs, as declared by the build tools. */
+    val splitTypes: List<String> = emptyList(),
+    val requiredSplitTypes: List<String> = emptyList(),
+    val splitsRequired: Boolean = false
 )
 
 /** Structural identity evidence only; not an install plan, signer proof or targeting decision. */

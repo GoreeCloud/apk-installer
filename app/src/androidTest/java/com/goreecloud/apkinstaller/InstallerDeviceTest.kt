@@ -453,6 +453,7 @@ class InstallerDeviceTest {
         assertNull(IncomingPackage.read(Intent(view).setDataAndType(Uri.parse("file:///tmp/package.apk"), mime)))
         assertNull(IncomingPackage.read(Intent(view).setDataAndType(uri, "application/octet-stream")))
         assertNull(IncomingPackage.read(Intent(view).setFlags(0)))
+        assertEquals(uri, IncomingPackage.read(Intent(view).setDataAndType(uri, "application/vnd.apkm")))
         val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         assertEquals(uri, IncomingPackage.read(send))
@@ -624,6 +625,104 @@ class InstallerDeviceTest {
                 assertFalse(listOf("submitted_package", "submitted_label", "submitted_version", "submitted_code").any(p::contains))
             }
         } finally { file.delete() }
+    }
+
+    @Test fun appInPartsInstallsAndBadSetsAreRefused() {
+        requireDisposable()
+        val set = "com.goreecloud.apkinstaller.splitfixture"
+        assertFalse(shell("pm path " + set).contains("package:"))
+        val file = File(File(context.cacheDir, "test-import").apply { mkdirs() }, "set.apks")
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".test-fixture", file)
+        val automation = instrumentation.uiAutomation
+        val originalFlags = automation.serviceInfo.flags
+        fun load(name: String): PackagePreview {
+            ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("cat /data/local/tmp/gc-apk-set-" + name + ".apks")).use { input ->
+                file.outputStream().use { output -> copyBounded(input, output, 2L * 1024 * 1024) }
+            }
+            onResumedActivity { InstallController.clear(context); InstallController.import(context, uri) }
+            await("Set read: " + name) { !InstallController.state.value.busy }
+            return requireNotNull(InstallController.state.value.preview) { InstallController.state.value.archive?.problem ?: "no preview" }
+        }
+        try {
+            automation.serviceInfo = automation.serviceInfo.apply {
+                flags = originalFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            }
+            prepareInteractiveDisplay()
+            shell("appops set --user 0 " + context.packageName + " REQUEST_INSTALL_PACKAGES allow")
+            await("installation source allowed for sets") { context.packageManager.canRequestPackageInstalls() }
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            awaitResumed()
+
+            val missing = load("missing")
+            assertEquals(listOf("the part for your processor"), missing.plan?.missing)
+            assertEquals(FindingLevel.STOP, headline(findingsFor(missing)).level)
+            checkpoint("Missing part reported before installation")
+
+            val damaged = load("damaged")
+            assertEquals("Changed after signing", SignerStatus.REFUSED, damaged.signer.status)
+            assertEquals(FindingLevel.STOP, headline(findingsFor(damaged)).level)
+            checkpoint("Broken signature reported before installation")
+
+            // The review can't compare signers of every part, so Android must refuse this one.
+            val mixed = load("mixed")
+            assertEquals(emptyList<String>(), mixed.plan?.missing)
+            onResumedActivity { InstallController.install(context) }
+            await("Android refused parts from different signers") {
+                val s = InstallController.state.value
+                !s.busy && !s.active && s.failure != null
+            }
+            assertFalse(shell("pm path " + set).contains("package:"))
+            assertTrue(context.packageManager.packageInstaller.mySessions.isEmpty())
+            checkpoint("Refusal explained as: " + InstallController.state.value.failure?.title)
+
+            val complete = load("complete")
+            assertEquals(SignerStatus.CONFIRMED, complete.signer.status)
+            assertEquals("4.2", complete.version)
+            assertEquals(setOf(null, "config.x86_64", "config.en"), complete.plan!!.selected.map { it.descriptor.splitName }.toSet())
+            assertEquals(3, complete.chosen.size)
+            ensureFocusedInstaller("Installer focused before set submission")
+            onResumedActivity { InstallController.install(context) }
+            await("Set confirmation ticket") { InstallController.state.value.pending }
+            continueFromFocusedInstaller()
+            clickSystemButton("Install")
+            await("Set installed") { completedPackageForLaunch(InstallController.state.value) == set }
+            val paths = shell("pm path " + set)
+            assertTrue(paths.contains("base.apk") && paths.contains("config.x86_64") && paths.contains("config.en"))
+            assertFalse(paths.contains("arm64_v8a"))
+            await("Set recorded in history") {
+                InstallHistory.entries.value.any { it.packageName == set && it.succeeded && it.parts == 3 } &&
+                    InstallHistory.entries.value.any { it.packageName == set && !it.succeeded }
+            }
+            assertTrue(File(context.cacheDir, "apk-stage").listFiles().orEmpty().isEmpty())
+
+            // The set has a launcher entry, so Android lets the review see it and compare signers.
+            assertEquals(SignerMatch.SAME, load("complete").signer.match)
+            val stranger = load("stranger")
+            assertEquals(SignerStatus.CONFIRMED, stranger.signer.status)
+            assertEquals(SignerMatch.DIFFERENT, stranger.signer.match)
+            assertTrue(findingsFor(stranger).any { it.level == FindingLevel.STOP && it.title == "Signed by someone else" })
+            ensureFocusedInstaller("Installer focused before the other signer")
+            onResumedActivity { InstallController.install(context) }
+            // Android asks first and compares the signer with the installed app afterward.
+            await("Other signer confirmation ticket") { InstallController.state.value.pending }
+            continueFromFocusedInstaller()
+            await("Android system Update button") { tryClickSystemButton("Update") || tryClickSystemButton("Install") }
+            await("Android refused an update from another signer") {
+                val s = InstallController.state.value
+                !s.busy && !s.active && s.failure != null
+            }
+            assertEquals("Signed by someone else", InstallController.state.value.failure?.title)
+            ensureFocusedInstaller("Installer focused after the refusal")
+            checkpoint("Other signer explained as: " + InstallController.state.value.failure?.title)
+            assertTrue(shell("pm path " + set).contains("config.x86_64"))
+            onResumedActivity { InstallController.clear(context); InstallHistory.clear(context) }
+            checkpoint("App in parts installed with only the parts this device needs")
+        } finally {
+            if (InstallController.state.value.active) main { InstallController.requestCancellation(context) }
+            finishTestActivities()
+            automation.serviceInfo = automation.serviceInfo.apply { flags = originalFlags }
+            file.delete()
+        }
     }
 
     private fun clickSystemButton(label: String) {

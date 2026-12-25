@@ -9,15 +9,18 @@ android {
         applicationId = "com.goreecloud.apkinstaller"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.1.5-dev"
+        versionCode = 7
+        versionName = "0.2.0-dev"
+        // Shown on the About page. Hosted builds pass the exact commit and its date.
+        buildConfigField("String", "REVISION", "\"" + (System.getenv("GC_REVISION") ?: "local").take(12) + "\"")
+        buildConfigField("String", "BUILD_DATE", "\"" + (System.getenv("GC_BUILD_DATE") ?: "local build").take(12) + "\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
