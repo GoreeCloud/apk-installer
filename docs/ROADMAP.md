@@ -14,10 +14,9 @@ No dates or release versions are set. The milestone names are unchanged from the
 
 ## Next steps
 
-1. Sign the release build with the app's own key and install it on the owner's phone. No APK is shared.
-2. Test the approved icon and screens on a phone.
-3. Design home screen widgets for approval, and test an app whose key changed.
-4. Choose the right version from APK sets made for many devices.
+1. Test the icon, every screen and a full installation on the owner's phone. No APK is shared.
+2. Design home screen widgets for approval, and test an app whose key changed.
+3. Choose the right version from APK sets made for many devices.
 
 ## Solved
 
