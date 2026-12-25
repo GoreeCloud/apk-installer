@@ -4,7 +4,7 @@ Nothing here is finished. Parts that already exist are in [implemented features]
 
 | Priority | Feature | Done when |
 | --- | --- | --- |
-| 1 | **Play Protect finding** | The cause is known and fixed, or Google clears the app |
+| 1 | **Play Protect finding** | Google clears a signed release build, which then installs with Play Protect on and no warning |
 | 1 | **One to five home screen widgets** | The drawings are approved, and the real widgets match them in every state |
 | 1 | **Rotated keys** | An app whose key changed with proof is reported correctly on an emulator |
 | 2 | **Signer check for every part** | Each part's signer is shown before installing. Depends on approving a verifier |

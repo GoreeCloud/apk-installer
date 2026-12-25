@@ -21,6 +21,17 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
+    buildTypes {
+        // The build people would install: no debug switch, no test parts, and no unused library code.
+        // It has no signature on purpose, so it can't be installed until a release key is approved.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    // Leaves out the encrypted dependency list that only Google can read.
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {

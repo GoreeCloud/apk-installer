@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only compiled debug APK manifest contract, not a malware detector."""
+"""Read-only compiled APK manifest contract for debug and release builds, not a malware detector."""
 import os
 from pathlib import Path
 import subprocess
@@ -17,6 +17,7 @@ EXPECTED = {
     ("provider", "androidx.startup.InitializationProvider"): ("false", None),
     ("provider", "androidx.core.content.FileProvider"): ("false", None),
 }
+TEST_ONLY = ("provider", "androidx.core.content.FileProvider")
 MAX_XML = 256 * 1024
 
 
@@ -25,7 +26,7 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
-def inspect(xml):
+def inspect(xml, release=False):
     require(0 < len(xml) <= MAX_XML and b"<!DOCTYPE" not in xml.upper()
             and b"<!ENTITY" not in xml.upper(), "Unexpected XML")
     root = ET.fromstring(xml)
@@ -56,8 +57,9 @@ def inspect(xml):
     apps = root.findall("application")
     require(len(apps) == 1, "Unexpected application count")
     app = apps[0]
-    require(app.get(A + "debuggable") == "true" and app.get(A + "allowBackup") == "false",
+    require(app.get(A + "debuggable", "false") == ("false" if release else "true") and app.get(A + "allowBackup") == "false",
             "Debug/backup contract changed")
+    require(not release or app.get(A + "testOnly", "false") == "false", "Test-only release build")
     require(app.get(A + "permission") is None and app.get(A + "sharedUserId") is None
             and root.get(A + "sharedUserId") is None, "Unexpected application privilege")
     observed = {}
@@ -78,12 +80,14 @@ def inspect(xml):
                 require(e.get(A + "grantUriPermissions", "false") ==
                         ("true" if key[1] == "androidx.core.content.FileProvider" else "false"),
                         "Provider URI grant changed")
-    require(observed == EXPECTED, "Component exposure contract changed")
+    expected = {key: value for key, value in EXPECTED.items() if not (release and key == TEST_ONLY)}
+    require(observed == expected, "Component exposure contract changed")
     return {"permissions": len(permissions), "components": len(observed), "visibility_queries": len(intents)}
 
 
 def main():
-    require(len(sys.argv) == 2, "Expected one built debug APK")
+    release = sys.argv[2:] == ["--release"]
+    require(len(sys.argv) == 2 or release, "Expected one built APK, and --release or nothing")
     path = Path(sys.argv[1])
     require(path.is_file() and not path.is_symlink() and 0 < path.stat().st_size <= 134217728,
             "Outside artifact bounds")
@@ -91,7 +95,7 @@ def main():
     require(analyzer.is_file(), "SDK manifest analyzer unavailable")
     result = subprocess.run([str(analyzer), "manifest", "print", str(path.resolve())],
                             capture_output=True, timeout=30, check=True)
-    print("APK_MANIFEST_CONTRACT:", inspect(result.stdout), "debug artifact only; not malware clearance")
+    print("APK_MANIFEST_CONTRACT:", inspect(result.stdout, release), "release" if release else "debug", "artifact only; not malware clearance")
 
 
 if __name__ == "__main__":

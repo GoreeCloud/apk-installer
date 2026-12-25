@@ -25,6 +25,7 @@ jobs:
           python3 -B ci/test_verify_ci_bundle.py
           python3 -B ci/test_summarize_android_events.py
           python3 -B ci/test_audit_app_manifest.py
+          python3 -B ci/test_inspect_apk.py
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
           distribution: temurin
@@ -40,6 +41,15 @@ jobs:
         run: GC_BUILD_DATE=$(git log -1 --format=%cs) gradle --no-daemon :app:testDebugUnitTest :gc-ui-compose:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
       - name: Check permissions and components in the built APK
         run: python3 -B ci/audit_app_manifest.py app/build/outputs/apk/debug/app-debug.apk
+      - name: Build the release version without a signature
+        run: GC_BUILD_DATE=$(git log -1 --format=%cs) gradle --no-daemon :app:assembleRelease
+      - name: Check that the release version has no debug, test or unwanted parts
+        run: |
+          set -euo pipefail
+          release=app/build/outputs/apk/release/app-release-unsigned.apk
+          python3 -B ci/audit_app_manifest.py "$release" --release
+          python3 -B ci/inspect_apk.py app/build/outputs/apk/debug/app-debug.apk
+          python3 -B ci/inspect_apk.py "$release" --strict
   native-install:
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -110,6 +120,11 @@ jobs:
           digest=$(sha256sum "$bundle/SHA256SUMS" | cut -d' ' -f1)
           bash ci/verify-ci-bundle.sh "$bundle" "$digest"
           printf 'GC_APK_BUNDLE_DIGEST=%s\n' "$digest" >> "$GITHUB_ENV"
+      - name: Build the release version for a start-up test
+        run: |
+          set -euo pipefail
+          GC_BUILD_DATE=$(git log -1 --format=%cs) gradle :app:assembleRelease --no-daemon
+          printf 'GC_RELEASE_DIGEST=%s\n' "$(sha256sum app/build/outputs/apk/release/app-release-unsigned.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - name: Enable KVM on disposable hosted runner
         run: |
@@ -129,6 +144,7 @@ jobs:
             bash ci/test_packageguard_art.sh
             bash ci/test_packageguard_app.sh 35
             bash ci/device-smoke.sh
+            bash ci/release-smoke.sh
       - name: Keep pictures of the screens
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
