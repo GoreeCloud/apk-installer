@@ -380,5 +380,5 @@ private fun ChangesPage(back: () -> Unit, padding: PaddingValues) = SubPage("Wha
         }
     }
     GroupTitle("Known problems")
-    Soft("Google Play Protect blocked an earlier development build. The cause isn't known yet, so this app isn't released.\n\nFiles made for many kinds of device at once can't be installed yet. OBB game data isn't copied.")
+    Soft("Google Play Protect blocked an earlier development build. The likely reason is the permission to install apps. This app isn't released yet.\n\nFiles made for many kinds of device at once can't be installed yet. OBB game data isn't copied.")
 }

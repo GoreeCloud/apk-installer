@@ -30,6 +30,6 @@ Google Play Protect blocked a debug build as harmful on December 11, 2026. Googl
 - Our own launcher has the same debug signature, the same debug switch and the same library code, plus network and contacts permissions. Play Protect only offered to scan it.
 - The blocked file has an ordinary archive layout, no hidden files, no network permission, and no code that loads other code or runs commands.
 
-This is not proof, and not a clearance. An installer can't work without this permission, so the way forward is a properly signed release build and [Google's appeal](https://support.google.com/googleplay/android-developer/contact/protectappeals).
+This is not proof, and not a clearance. An installer can't work without this permission. This app will never be on the Google Play Store, and nothing is sent to Google for an appeal, so expect phones with Play Protect to keep showing the warning.
 
 The debug build also carried unused library code that mentions the phone's identity number, screen sharing and network connections. The release build leaves it out and is about 1.5 MB instead of 13 MB.
