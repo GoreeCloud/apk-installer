@@ -53,11 +53,11 @@ private fun SubPage(title: String, onBack: () -> Unit, padding: PaddingValues, c
 // ---- Apps ----
 
 @Composable
-internal fun AppsPage(padding: PaddingValues, around: Surroundings, actions: Actions, sample: List<InstalledApp>? = null) {
+internal fun AppsPage(padding: PaddingValues, around: Surroundings, actions: Actions, startApp: String? = null) {
     val context = LocalContext.current
-    val apps by produceState(sample, sample) { if (value == null) value = withContext(Dispatchers.IO) { runCatching { InstalledApps.list(context) }.getOrDefault(emptyList()) } }
+    val apps by produceState<List<InstalledApp>?>(null) { value = withContext(Dispatchers.IO) { runCatching { InstalledApps.list(context) }.getOrDefault(emptyList()) } }
     var query by rememberSaveable { mutableStateOf("") }
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf(startApp) }
     val detail = apps?.firstOrNull { it.packageName == chosen }
     if (detail != null) { AppDetail(detail, { chosen = null }, padding, around, actions); return }
     val shown = remember(apps, query) { apps?.filter { it.label.contains(query.trim(), true) || it.packageName.contains(query.trim(), true) } }

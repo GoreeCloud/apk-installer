@@ -68,6 +68,15 @@ class ScreenshotsTest {
         assertTrue("Tap $text", at?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
         SystemClock.sleep(900)
     }
+    private fun outline(): String {
+        val lines = mutableListOf<String>()
+        find { n ->
+            lines += listOf(n.className?.toString()?.substringAfterLast('.'), n.text?.take(40), n.contentDescription?.take(40),
+                if (n.isClickable) "click" else "-", if (n.isVisibleToUser) "seen" else "hidden").joinToString("/")
+            lines.size >= 60
+        }
+        return lines.joinToString(" ; ")
+    }
     private fun scroll() { find { it.isScrollable }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); SystemClock.sleep(700) }
     private fun shell(command: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
 
@@ -77,10 +86,11 @@ class ScreenshotsTest {
         val dir = File(requireNotNull(context.getExternalFilesDir(null)), "screens").apply { deleteRecursively(); mkdirs() }
         val ready = SettingsState(welcomed = true)
         var count = 0
+        var rowProblem: String? = null
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun shot(name: String, state: ScreenState = ScreenState(), dark: Boolean = false, tab: String = "open", settings: SettingsState = ready,
-                     past: List<HistoryEntry> = history, around: Surroundings = Surroundings(canOpen = true), wait: Long = 1500, before: () -> Unit = {}) {
-                scenario.onActivity { it.setContent { androidx.compose.runtime.key(name) { InstallerTheme(dark) { InstallerApp(state, settings, past, around, Actions(), tab) } } } }
+                     past: List<HistoryEntry> = history, around: Surroundings = Surroundings(canOpen = true), page: String? = null, wait: Long = 1500, before: () -> Unit = {}) {
+                scenario.onActivity { it.setContent { androidx.compose.runtime.key(name) { InstallerTheme(dark) { InstallerApp(state, settings, past, around, Actions(), tab, page) } } } }
                 SystemClock.sleep(wait); before(); instrumentation.waitForIdleSync()
                 val image = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
                 File(dir, "%02d-%s.png".format(++count, name)).outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -103,9 +113,13 @@ class ScreenshotsTest {
             shot("settings", tab = "settings"); shot("settings-dark", dark = true, tab = "settings")
             shot("review-fingerprint", review) { tap("File fingerprint"); scroll() }
             shot("problem", ScreenState(message = "x", problem = "This is only one part of an app. Open the complete download instead, which is often an APKS, XAPK or APKM file."))
-            shot("app-detail", tab = "apps", wait = 4000) { tap("APK Installer") }
-            shot("report", tab = "settings") { tap("Report a problem or idea") }
-            shot("about", tab = "settings") { tap("About APK Installer") }
+            shot("app-detail", tab = "apps", page = context.packageName, wait = 4000)
+            shot("report", tab = "settings", page = "report")
+            shot("about", tab = "settings", page = "about")
+            scenario.onActivity { it.setContent { InstallerTheme(false) { InstallerApp(ScreenState(), ready, history, Surroundings(), Actions(), "apps") } } }
+            SystemClock.sleep(5000)
+            rowProblem = runCatching { tap("APK Installer"); check(find { it.text?.toString() == "Save a copy" } != null) { "detail not shown" } }
+                .exceptionOrNull()?.let { it.message + " | " + outline() }
             try {
                 shell("settings put system font_scale 1.6"); SystemClock.sleep(2500)
                 shot("review-large-text", review); shot("open-large-text")
@@ -115,6 +129,7 @@ class ScreenshotsTest {
                 shot("tablet-open"); shot("tablet-review", review)
             } finally { shell("wm size reset"); shell("wm density reset"); SystemClock.sleep(2500) }
         }
+        assertTrue("An app row must open from accessibility tools: " + rowProblem, rowProblem == null)
         assertEquals(28, dir.listFiles().orEmpty().size)
     }
 }

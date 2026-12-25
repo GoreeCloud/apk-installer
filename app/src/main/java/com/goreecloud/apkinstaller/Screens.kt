@@ -55,7 +55,7 @@ private enum class Tab(val id: String, val label: String) { OPEN("open", "Open")
 
 @Composable
 internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: List<HistoryEntry>, around: Surroundings,
-                          actions: Actions, startTab: String = "open") {
+                          actions: Actions, startTab: String = "open", startPage: String? = null) {
     var tab by rememberSaveable { mutableStateOf(startTab) }
     val field = state.idleStart && settings.welcomed && tab == Tab.OPEN.id
     // White status bar icons over the green field, dark ones over light pages.
@@ -78,9 +78,9 @@ internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: 
                 val glyphs = mapOf(Tab.OPEN to Glyphs.Open, Tab.APPS to Glyphs.Apps, Tab.HISTORY to Glyphs.History, Tab.SETTINGS to Glyphs.Settings)
                 val page: @Composable (PaddingValues) -> Unit = { padding ->
                     when (tab) {
-                        Tab.APPS.id -> AppsPage(padding, around, actions)
+                        Tab.APPS.id -> AppsPage(padding, around, actions, startApp = startPage)
                         Tab.HISTORY.id -> HistoryPage(history, settings, padding, actions)
-                        Tab.SETTINGS.id -> SettingsPage(settings, history.size, padding, actions)
+                        Tab.SETTINGS.id -> SettingsPage(settings, history.size, padding, actions, startPage)
                         else -> OpenPage(history, padding, actions, { tab = Tab.HISTORY.id })
                     }
                 }
