@@ -6,7 +6,7 @@
 - Treat every APK, archive, intent and file name as hostile. Keep the size, count and path limits, and add a test for each refusal.
 - Keep these separate in code and wording: a valid signature, a known publisher, a trusted publisher and a safe app. Show unknown as unknown.
 - Do not add internet access, broad storage access or `QUERY_ALL_PACKAGES` without a reviewed need. `ci/audit_app_manifest.py` guards this.
-- Do not publish or distribute an APK while the Play Protect block described in the README is unresolved.
+- Do not publish or distribute an APK. The owner has approved one exception: a signed release build on his own phone, where Play Protect stays on. See the README for the warning it can show.
 - Do not edit `gc-ui-compose/` here. Update it from its source and record the commit in `UPSTREAM.md`.
 - Never weaken or skip a test to make a check pass. Record the cause of a failure before fixing it.
 - Update the files in `docs/` in the same pull request as the change they describe. Claim only what was tested, on the exact commit.

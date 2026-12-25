@@ -20,7 +20,7 @@ This is a development preview (0.1.5-dev), not a release. No APK is published he
 
 ## Limits
 
-- **Play Protect blocked an earlier debug build** of this app as harmful on December 11, 2026. The most likely reason is the permission to install other apps, which an installer needs. Google has not confirmed it. Until this is settled, do not install or share builds of this app, and keep Play Protect on. See [what we found](docs/IMPLEMENTED%20FEATURES.md#open-problem).
+- **Play Protect blocked an earlier debug build** of this app as harmful on December 11, 2026. The most likely reason is the permission to install other apps, which an installer needs. Google has not confirmed it. Expect the warning on any phone. There is no download, and builds are not shared. The owner has chosen to use signed builds on his own phone, with Play Protect on. See [what we found](docs/IMPLEMENTED%20FEATURES.md#open-problem).
 - It does not scan for malware. A valid signature does not prove who made an app or that it is safe.
 - APK sets that hold versions for many kinds of device at once can't be installed. OBB game data isn't copied. Encrypted APKM files and app bundles (AAB) can't be opened.
 - Saved copies contain the app only, never its data.

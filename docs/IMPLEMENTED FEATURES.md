@@ -21,6 +21,7 @@ Android only. Development preview 0.2.0-dev.
 | Introduction, themes, settings, help, reports and About | Rendered on the emulator in light and dark, with large text and at tablet size | No screen reader test yet |
 | Refuse unexpected permissions or components in a build | Script tests; every build | Covers the debug and the release build |
 | Release build without debug, test or unused parts | Script tests; emulator: it starts and reviews an app file | Has no signature, so it can't be installed. Installing an app with it is not tested |
+| Move from the debug signature to the app's own key | Emulator, with a throwaway key: settings are kept, and the debug key is refused afterwards | Android 9 or later. Not yet done on a phone |
 
 ## Open problem
 

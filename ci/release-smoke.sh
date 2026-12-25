@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Proves the release version starts and reads an app file. Only on disposable CI emulators.
+# Proves that the release version replaces a debug build without losing settings, starts, and reads an app file.
+# Only on disposable CI emulators.
 # The signature is made here with a key that is thrown away, so this copy can never update a real install.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,10 +33,25 @@ keytool -genkeypair -noprompt -alias throwaway -keystore "$work/key.p12" -storet
 PASS="$secret" "$tools/apksigner" sign --ks "$work/key.p12" --ks-key-alias throwaway --ks-pass env:PASS --key-pass env:PASS \
   --out "$work/release.apk" "$work/aligned.apk"
 "$tools/apksigner" verify "$work/release.apk"
+# The moving build proves to Android that the owner of the debug key handed over to the new key.
+# It has only the newer signature, so Android 8 can't install it and the debug key signs nothing in it.
+debug_key="$HOME/.android/debug.keystore"
+PASS="$secret" "$tools/apksigner" rotate --out "$work/lineage" \
+  --old-signer --ks "$debug_key" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+  --new-signer --ks "$work/key.p12" --ks-key-alias throwaway --ks-pass env:PASS --key-pass env:PASS
+PASS="$secret" "$tools/apksigner" sign --min-sdk-version 28 --rotation-min-sdk-version 28 \
+  --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true --lineage "$work/lineage" \
+  --ks "$debug_key" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+  --next-signer --ks "$work/key.p12" --ks-key-alias throwaway --ks-pass env:PASS --key-pass env:PASS \
+  --out "$work/moving.apk" "$work/aligned.apk"
+signer() { "$tools/apksigner" verify --min-sdk-version 28 --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'; }
+[[ -n "$(signer "$work/release.apk")" && "$(signer "$work/moving.apk")" == "$(signer "$work/release.apk")" ]] || {
+  echo "The moving build does not carry the new key." >&2; exit 1;
+}
 "${device[@]}" uninstall "$pkg.test" >/dev/null 2>&1 || true
 "${device[@]}" uninstall "$pkg" >/dev/null 2>&1 || true
 "${device[@]}" logcat -b crash -c
-"${device[@]}" install "$work/release.apk"
+"${device[@]}" install -t "$bundle/app.apk"
 
 screen() {
   "${device[@]}" shell uiautomator dump /sdcard/gc-window.xml >/dev/null 2>&1 || true
@@ -69,6 +85,23 @@ PY
 read -r x y <<< "$at"
 "${device[@]}" shell input tap "$x" "$y"
 wait_for 'Inspect first.' "the opening page"
+
+# The introduction is finished now, so it must stay finished after each update.
+stopped_and_started() {
+  "${device[@]}" shell am force-stop "$pkg"
+  "${device[@]}" shell am start -W -n "$pkg/.MainActivity" >/dev/null
+  wait_for 'Inspect first.' "$1"
+}
+if "${device[@]}" install -r "$work/release.apk" >"$work/refused" 2>&1; then echo "Android accepted a new key without proof." >&2; exit 1; fi
+grep -Fq INSTALL_FAILED_UPDATE_INCOMPATIBLE "$work/refused"
+"${device[@]}" install -r "$work/moving.apk"
+"${device[@]}" shell dumpsys package "$pkg" | grep -E '^ *(pkgFlags|flags)=' | grep -q DEBUGGABLE && { echo "Still a debug build." >&2; exit 1; }
+stopped_and_started "settings kept after moving from the debug key"
+"${device[@]}" install -r "$work/release.apk"
+stopped_and_started "settings kept after an ordinary update"
+if "${device[@]}" install -r -t "$bundle/app.apk" >"$work/refused" 2>&1; then echo "Android still accepted the debug key." >&2; exit 1; fi
+grep -Fq INSTALL_FAILED_UPDATE_INCOMPATIBLE "$work/refused"
+echo "GC_RELEASE_CHECKPOINT: the debug key is refused after the move"
 
 # Open an app file the way another app would, with a read permission for that one file.
 "${device[@]}" push "$bundle/launch-fixture.apk" "/sdcard/Download/$name" >/dev/null
