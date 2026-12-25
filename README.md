@@ -25,7 +25,7 @@ This is a development preview (0.1.5-dev), not a release. No APK is published he
 - APK sets that hold versions for many kinds of device at once can't be installed. OBB game data isn't copied. Encrypted APKM files and app bundles (AAB) can't be opened.
 - Saved copies contain the app only, never its data.
 - Android hides some installed apps, so comparisons and the app list can be incomplete.
-- The icon and the new screens await approval. Nothing has been tested on a phone since the redesign.
+- Nothing has been tested on a phone since the redesign.
 
 See [implemented features](docs/IMPLEMENTED%20FEATURES.md), [planned features](docs/PLANNED%20FEATURES.md) and the [roadmap](docs/ROADMAP.md). [Technical notes](docs/TECHNICAL%20NOTES.md) explain each part and its boundaries.
 

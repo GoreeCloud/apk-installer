@@ -17,6 +17,6 @@ Nothing here is finished. Parts that already exist are in [implemented features]
 | 4 | **Publishers you trust and your own checks** | Trust is explicit and removable, and rules never skip Android's confirmation |
 | 4 | **Optional advanced modes:** Shizuku, ADB and root | Off by default, each with its own consent, denial and removal tests |
 
-A release also needs an approved icon and design, tests on real phones and with a screen reader, update information, and a signed APK.
+A release also needs tests on real phones and with a screen reader, update information, and a signed APK.
 
 The app will not promise silent installs, backup of other apps' private data, or unrestricted downgrades.

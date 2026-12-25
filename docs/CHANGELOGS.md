@@ -19,7 +19,7 @@ No version has been released.
 **Changed**
 
 - Every screen is redesigned in light and dark, with a navigation bar on phones and a rail on wide screens.
-- Candidate app icon and splash screen.
+- New app icon, See through the parcel, and a matching splash screen.
 - Also opens APKM and XAPK files by type, and accepts shared ZIP and general files.
 - The manifest reader accepts parts that name an empty target, as Google's build tools write them.
 

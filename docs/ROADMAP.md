@@ -15,7 +15,7 @@ No dates or release versions are set. The milestone names are unchanged from the
 ## Next steps
 
 1. Find out why Play Protect blocked the debug build. No APK is shared before that.
-2. Approve the icon and the new screens, then test them on a phone.
+2. Test the approved icon and screens on a phone.
 3. Design home screen widgets for approval, and test an app whose key changed.
 4. Choose the right version from APK sets made for many devices.
 
