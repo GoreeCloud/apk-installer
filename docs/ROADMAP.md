@@ -14,7 +14,7 @@ No dates or release versions are set. The milestone names are unchanged from the
 
 ## Next steps
 
-1. Decide how to handle the Play Protect warning, without the Play Store and without an appeal to Google. The likely cause is the install permission. No APK is shared before that.
+1. Sign the release build with the app's own key and install it on the owner's phone. No APK is shared.
 2. Test the approved icon and screens on a phone.
 3. Design home screen widgets for approval, and test an app whose key changed.
 4. Choose the right version from APK sets made for many devices.
