@@ -14,7 +14,7 @@ No dates or release versions are set. The milestone names are unchanged from the
 
 ## Next steps
 
-1. Resolve the Play Protect block: sign a release build and appeal to Google. The likely cause is the install permission. No APK is shared before that.
+1. Decide how to handle the Play Protect warning, without the Play Store and without an appeal to Google. The likely cause is the install permission. No APK is shared before that.
 2. Test the approved icon and screens on a phone.
 3. Design home screen widgets for approval, and test an app whose key changed.
 4. Choose the right version from APK sets made for many devices.
@@ -25,4 +25,4 @@ The emulator job failed now and then, first on December 12, 2026. Android's own 
 
 ## Release gates
 
-A release needs passing checks on the exact commit, signature checks, tests on several real devices, an accessibility and visual review, a security review, a resolved Play Protect finding, a signed APK with recorded provenance, and my approval.
+A release needs passing checks on the exact commit, signature checks, tests on several real devices, an accessibility and visual review, a security review, a decision on the Play Protect warning, a signed APK with recorded provenance, and my approval.
