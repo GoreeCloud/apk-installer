@@ -14,7 +14,7 @@ import java.util.HashSet;
 
 /**
  * Asks this Android version about the signers of an app in parts, in the two ways Android offers.
- * FOLDER reads all parts as one app. FILES verifies each part by itself (Android 15 and later).
+ * FOLDER reads all parts as one app. FILES verifies each part by itself (Android 16 and later).
  * The app may only use a way that gives the expected answer here, because a wrong answer would
  * look like a match. Reads invented test files. Installs nothing.
  *
@@ -69,7 +69,7 @@ public final class PartSignerProbe {
             String name = arg.substring(0, arg.indexOf('='));
             String expected = arg.substring(arg.indexOf('=') + 1, arg.indexOf(':'));
             String[] parts = arg.substring(arg.indexOf(':') + 1).split(",");
-            String a = folder(parts), b = sdk >= 35 ? files(parts) : "NOT_OFFERED";
+            String a = folder(parts), b = sdk >= 36 ? files(parts) : "NOT_OFFERED";
             System.out.println("PART_SIGNERS: API" + sdk + " " + name + " FOLDER " + a + " FILES " + b);
             if (a.equals(expected)) folder++;
             if (b.equals(expected)) files++;

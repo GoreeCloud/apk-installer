@@ -2,6 +2,7 @@
 # Checks how one Android version answers about the signers of an app in parts.
 # Reads invented files in the shell's own temporary folder. Installs nothing.
 # Usage: test_part_signers.sh ADB_SERIAL SPLIT_SETS_DIRECTORY
+# On a disposable CI emulator, ci/test_part_signers_app.sh then runs the app's own check.
 set -euo pipefail
 [[ "$#" == 2 && -n "$1" && -d "$2" ]] || exit 2
 serial="$1"; sets="$(cd "$2" && pwd)"
@@ -37,6 +38,12 @@ result="$("${a[@]}" shell "CLASSPATH=$r/probe.jar timeout 90 app_process / PartS
 printf '%s\n' "$result" | grep '^PART_SIGNERS'
 # The way that ApkInspector uses on this version must be right every time.
 api="$("${a[@]}" shell getprop ro.build.version.sdk | tr -d '\r')"
-way=FOLDER; (( api < 35 )) || way=FILES
+if (( api < 30 )); then
+  # These versions can't read a folder, so the app must say that it didn't compare the parts.
+  [[ "$(grep -c ' FOLDER UNREADABLE FILES NOT_OFFERED$' <<<"$result")" == 7 ]]
+  echo "PART_SIGNERS: API$api gives no answer, as expected"
+  exit
+fi
+way=FOLDER; (( api < 36 )) || way=FILES
 grep -Fxq "PART_SIGNERS: API$api $way 7/7" <<<"$result"
 echo "PART_SIGNERS: API$api passed with $way"

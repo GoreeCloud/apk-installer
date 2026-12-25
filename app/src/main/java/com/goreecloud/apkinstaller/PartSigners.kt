@@ -15,7 +15,7 @@ internal data class PartSignerReview(val refused: Boolean, val parts: Map<String
 /** One file verified by itself. No certificates means Android gave no answer. */
 internal data class VerifiedFile(val valid: Boolean, val certificates: List<String>)
 
-/** Android 15 and later: compare the signers that Android verified for each file. */
+/** Android 16 and later: compare the signers that Android verified for each file. */
 internal fun compareVerifiedSigners(main: VerifiedFile, others: Map<String, VerifiedFile>): PartSignerReview {
     val parts = others.mapValues { (_, file) ->
         PartSignature(when {
@@ -32,7 +32,7 @@ internal fun compareVerifiedSigners(main: VerifiedFile, others: Map<String, Veri
 internal enum class SetCheck { ACCEPTED, REFUSED, UNREADABLE }
 
 /**
- * Before Android 15: ask about all parts at once. Only when Android refuses them, ask about
+ * Android 11 to 15: ask about all parts at once. Only when Android refuses them, ask about
  * each one with the main part to find which it is. [keepGoing] limits the time spent on that.
  */
 internal fun compareSetSigners(members: List<String>, keepGoing: () -> Boolean, check: (List<String>) -> SetCheck): PartSignerReview {

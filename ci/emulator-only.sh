@@ -7,7 +7,7 @@ goreecloud_require_disposable_emulator() {
   local serial="emulator-5554"
   local state qemu actual_api
   case "$expected_api" in
-    26|35|36) ;;
+    26|28|29|30|31|32|33|34|35|36) ;;
     *) printf 'Unsupported disposable emulator API level.\n' >&2; return 2 ;;
   esac
   if ! command -v adb >/dev/null 2>&1; then

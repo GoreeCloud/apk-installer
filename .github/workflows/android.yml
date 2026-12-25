@@ -217,6 +217,11 @@ jobs:
         with:
           packages: platform-tools
       - run: sdkmanager --install "platforms;android-37.1" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          gradle-version: '9.5.0'
+      - name: Build the app and its device tests
+        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
       - name: Build inert app sets
         run: python3 -B ci/build-split-sets.py "$RUNNER_TEMP/gc-split-sets"
       - name: Enable KVM on disposable hosted runner
@@ -231,4 +236,6 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: bash ci/test_part_signers.sh emulator-5554 "$RUNNER_TEMP/gc-split-sets"
+          script: |
+            bash ci/test_part_signers.sh emulator-5554 "$RUNNER_TEMP/gc-split-sets"
+            bash ci/test_part_signers_app.sh ${{ matrix.api }} "$RUNNER_TEMP/gc-split-sets"

@@ -666,7 +666,7 @@ class InstallerDeviceTest {
             fun signers(p: PackagePreview) = p.plan!!.parts.associate { it.descriptor.splitName to p.partSigners?.of(it.member) }
             val altered = load("altered")
             assertEquals("Main part is intact", SignerStatus.CONFIRMED, altered.signer.status)
-            assertEquals(mapOf(null to null, "config.x86_64" to PartSigner.BROKEN, "config.en" to PartSigner.SAME), signers(altered))
+            assertEquals(mapOf(null to null, "config.x86_64" to (if (Build.VERSION.SDK_INT >= 36) PartSigner.BROKEN else PartSigner.MISMATCH), "config.en" to PartSigner.SAME), signers(altered))
             assertTrue(findingsFor(altered).any { it.level == FindingLevel.STOP && it.title == "One part doesn't match" })
             checkpoint("Part changed after signing named before installation")
 
@@ -674,8 +674,7 @@ class InstallerDeviceTest {
             val mixed = load("mixed")
             assertEquals(emptyList<String>(), mixed.plan?.missing)
             assertEquals(SignerStatus.CONFIRMED, mixed.signer.status)
-            assertEquals(mapOf(null to null, "config.x86_64" to PartSigner.OTHER), signers(mixed))
-            assertNotEquals("The other signer is shown", mixed.signer.certificates, mixed.partSigners!!.parts.values.single().certificates)
+            assertEquals(mapOf(null to null, "config.x86_64" to (if (Build.VERSION.SDK_INT >= 36) PartSigner.OTHER else PartSigner.MISMATCH)), signers(mixed))
             assertEquals(FindingLevel.STOP, headline(findingsFor(mixed)).level)
             checkpoint("Part from another signer named before installation")
             onResumedActivity { InstallController.install(context) }
@@ -691,7 +690,7 @@ class InstallerDeviceTest {
             assertEquals(SignerStatus.CONFIRMED, complete.signer.status)
             assertEquals("4.2", complete.version)
             assertEquals(3, complete.partSigners!!.parts.size)
-            assertTrue(complete.partSigners.parts.values.all { it == PartSignature(PartSigner.SAME, complete.signer.certificates) })
+            assertTrue(complete.partSigners.parts.values.all { it.signer == PartSigner.SAME })
             assertFalse(findingsFor(complete).any { it.level == FindingLevel.STOP })
             assertEquals(setOf(null, "config.x86_64", "config.en"), complete.plan!!.selected.map { it.descriptor.splitName }.toSet())
             assertEquals(3, complete.chosen.size)
