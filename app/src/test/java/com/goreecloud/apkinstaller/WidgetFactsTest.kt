@@ -52,6 +52,7 @@ class WidgetFactsTest {
         val entries = arrayOf(entry(today, "4.1"), entry(today.minusDays(1), ""), entry(today.minusDays(3), null), entry(today.minusDays(9), "4.2"),
             entry(today.plusDays(2), null, 5, "INSTALL_FAILED_UPDATE_INCOMPATIBLE"))
         assertEquals(listOf("4.1 to 4.2", "New app, 4.2", "Version 4.2", "4.2 again", "Not installed. Different signer"), lines(true, *entries).map { it.detail })
+        assertEquals("Different signer", lines(true, *entries).last().brief)
         assertEquals(listOf("9:41", "Yesterday", "TUESDAY", "2026-12-16", "2026-12-27"), lines(true, *entries).map { it.at })
         assertEquals(listOf(true, true, true, true, false), lines(true, *entries).map { it.done })
     }
@@ -59,7 +60,7 @@ class WidgetFactsTest {
     @Test fun hiddenLinesGiveNothingAway() {
         for (line in lines(false, entry(today, "4.1"), entry(today, ""), entry(today, null), entry(today, "4.2"), entry(today, null, 3), entry(today, null, 5))) {
             assertNull(line.packageName)
-            assertFalse((line.title + line.detail).contains(Regex("Fern|4\\.")))
+            assertFalse((line.title + line.detail + line.brief).contains(Regex("Fern|4\\.")))
         }
     }
 

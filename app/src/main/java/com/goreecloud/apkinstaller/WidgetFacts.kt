@@ -55,8 +55,8 @@ internal fun historyFace(entries: List<HistoryEntry>, keeping: Boolean, unreadab
         act = WidgetAct.HISTORY_ON, largeDetail = "Nothing is kept")
 }
 
-/** One line of Last installs. [packageName] is null while names are hidden, so no icon can give the app away. */
-internal data class WidgetLine(val time: Long, val packageName: String?, val title: String, val detail: String, val at: String, val done: Boolean)
+/** One line of Last installs. [brief] is for narrow places, where the red cross already says that it failed. [packageName] is null while names are hidden, so no icon can give the app away. */
+internal data class WidgetLine(val time: Long, val packageName: String?, val title: String, val detail: String, val at: String, val done: Boolean, val brief: String = detail)
 
 /** The reason in two or three words. The app explains it in full. */
 internal fun briefReason(status: Int, reason: String): String = when (failureReason(reason)) {
@@ -93,7 +93,8 @@ internal fun historyLines(entries: List<HistoryEntry>, names: Boolean, today: Lo
             before == e.version -> if (names) e.version + " again" else "The same version"
             else -> if (names) before + " to " + e.version else "An update"
         }
-        WidgetLine(e.time, e.packageName.takeIf { names }, if (names) e.label else if (e.succeeded) "Installed" else "Not installed", detail, at, e.succeeded)
+        WidgetLine(e.time, e.packageName.takeIf { names }, if (names) e.label else if (e.succeeded) "Installed" else "Not installed", detail, at, e.succeeded,
+            if (names && !e.succeeded) briefReason(e.status, e.reason) else detail)
     }
 
 /** The place Android gives a widget, in dp. */

@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -126,7 +127,8 @@ class WidgetsTest {
             "waiting-5" to listOf(listOf(wait(waiting, narrow)), listOf(wait(ScreenState(), narrow)), listOf(wait(stopped, narrow, false)), listOf(wait(waiting, tiny), wait(ScreenState(), tiny))),
             "last-1" to listOf(listOf(list(WidgetRoom(344, 276))), listOf(list(WidgetRoom(344, 150))), listOf(list(small), list(small, from = 2))),
             "last-2" to listOf(listOf(face(wide, true, false)), listOf(face(wide, false, false)), listOf(face(wide, true, true)), listOf(face(small, false, false), face(small, true, false))),
-            "last-3" to listOf(listOf(list(WidgetRoom(344, 214), names = false)), listOf(list(small, names = false), list(small, names = false, from = 2)), listOf(list(narrow)), listOf(list(tiny), list(tiny, from = 3))))
+            "last-3" to listOf(listOf(list(WidgetRoom(344, 214), names = false)), listOf(list(small, names = false), list(small, names = false, from = 2)), listOf(list(narrow)), listOf(list(tiny), list(tiny, from = 3))),
+            "last-4" to listOf(listOf(list(narrow, from = 2)), listOf(list(narrow, names = false, from = 1)), listOf(face(narrow, false, false)), listOf(face(narrow, true, true))))
         val large = WidgetRoom(344, 188)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             for ((name, rows) in sheets) for (dark in listOf(false, true)) sheet(scenario, dir, name, dark, 1f, rows)
@@ -138,7 +140,7 @@ class WidgetsTest {
             }
         }
         assertEquals("Text that does not fit", emptyList<String>(), problems)
-        assertEquals(21, dir.listFiles().orEmpty().size)
+        assertEquals(23, dir.listFiles().orEmpty().size)
         checkpoint("Every widget drawn in light and dark, and no text is cut off")
     }
 
@@ -148,8 +150,10 @@ class WidgetsTest {
         shell("appwidget grantbind --package " + context.packageName + " --user 0")
         val manager = AppWidgetManager.getInstance(context)
         val host = main { AppWidgetHost(context, 77) }
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { InstallController.clear(context); InstallHistory.clear(context); AppSettings.update(context) { s -> s.copy(welcomed = true, history = false) } }
+        // Not an ActivityScenario: the widgets open the app from outside, which that helper does not follow.
+        val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        run {
+            main { InstallController.clear(context); InstallHistory.clear(context); AppSettings.update(context) { s -> s.copy(welcomed = true, history = false) } }
             fun place(kind: Class<*>): Pair<Int, AppWidgetHostView> = main {
                 val id = host.allocateAppWidgetId()
                 assertTrue("Bound", manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, kind), Bundle().apply {
@@ -186,6 +190,7 @@ class WidgetsTest {
             } finally {
                 main { host.stopListening(); host.deleteHost() }
                 InstallHistory.clear(context)
+                main { activity.finishAndRemoveTask() }
             }
         }
         checkpoint("Widgets work on a home screen")

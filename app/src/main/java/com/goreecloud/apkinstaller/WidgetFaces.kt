@@ -77,14 +77,16 @@ internal class WidgetFaces(private val context: Context) {
         val shape = shapeFor(room, fontScale)
         if (shape == WidgetShape.SMALL) return newest(lines.first(), icon, open)
         val large = fontScale >= 1.3f && room.height >= 100
+        // A narrow place has room for the name or the time. A tap shows both.
+        val narrow = room.width < 300
         val v = views(R.layout.widget_list)
         v.removeAllViews(R.id.widget_rows)
         val shown = lines.take(rowsFor(room, fontScale))
         shown.forEachIndexed { i, line ->
             val row = views(if (large) R.layout.widget_row_large_text else R.layout.widget_row)
             row.setTextViewText(R.id.widget_title, line.title)
-            detail(row, line, if (!large) line.detail else if (line.packageName == null) line.detail else if (line.done) "Installed" else "Not installed")
-            if (!large) row.setTextViewText(R.id.widget_time, line.at)
+            detail(row, line, if (!large) (if (narrow) line.brief else line.detail) else if (line.packageName == null) line.detail else if (line.done) "Installed" else "Not installed")
+            if (!large) { row.show(R.id.widget_time, !narrow); row.setTextViewText(R.id.widget_time, line.at) }
             picture(row, line, icon)
             row.setImageViewResource(R.id.widget_tick, if (line.done) R.drawable.widget_tick_ok else R.drawable.widget_tick_no)
             row.setContentDescription(R.id.widget_tick, if (line.done) "Installed" else "Not installed")
