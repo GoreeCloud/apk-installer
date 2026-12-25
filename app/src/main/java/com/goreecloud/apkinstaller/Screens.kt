@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -57,7 +58,8 @@ private enum class Tab(val id: String, val label: String) { OPEN("open", "Open")
 internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: List<HistoryEntry>, around: Surroundings,
                           actions: Actions, startTab: String = "open", startPage: String? = null) {
     var tab by rememberSaveable { mutableStateOf(startTab) }
-    val field = state.idleStart && settings.welcomed && tab == Tab.OPEN.id
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val field = state.idleStart && settings.welcomed && tab == Tab.OPEN.id && !wide
     // White status bar icons over the green field, dark ones over light pages.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val welcome = state.idleStart && !settings.welcomed
@@ -72,8 +74,7 @@ internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: 
         when {
             !state.idleStart -> Flow(state, around, actions)
             !settings.welcomed -> Welcome(actions)
-            else -> BoxWithConstraints {
-                val wide = maxWidth >= 600.dp
+            else -> Box {
                 if (tab != Tab.OPEN.id) BackHandler { tab = Tab.OPEN.id }
                 val glyphs = mapOf(Tab.OPEN to Glyphs.Open, Tab.APPS to Glyphs.Apps, Tab.HISTORY to Glyphs.History, Tab.SETTINGS to Glyphs.Settings)
                 val page: @Composable (PaddingValues) -> Unit = { padding ->
@@ -81,10 +82,11 @@ internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: 
                         Tab.APPS.id -> AppsPage(padding, around, actions, startApp = startPage)
                         Tab.HISTORY.id -> HistoryPage(history, settings, padding, actions)
                         Tab.SETTINGS.id -> SettingsPage(settings, history.size, padding, actions, startPage)
-                        else -> OpenPage(history, padding, actions, { tab = Tab.HISTORY.id })
+                        else -> OpenPage(history, padding, actions, wide) { tab = Tab.HISTORY.id }
                     }
                 }
-                if (wide) Row(Modifier.fillMaxSize()) {
+                // On wide screens the green field sits below the status bar, beside the rail.
+                if (wide) Row(Modifier.fillMaxSize().statusBarsPadding()) {
                     NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
                         Spacer(Modifier.weight(1f))
                         Tab.entries.forEach { t ->
@@ -107,9 +109,10 @@ internal fun InstallerApp(state: ScreenState, settings: SettingsState, history: 
 }
 
 @Composable
-private fun OpenPage(history: List<HistoryEntry>, padding: PaddingValues, actions: Actions, showHistory: () -> Unit) {
+private fun OpenPage(history: List<HistoryEntry>, padding: PaddingValues, actions: Actions, wide: Boolean, showHistory: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = padding.calculateBottomPadding())) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)).background(fieldColor)
+        val shape = if (wide) RoundedCornerShape(36.dp) else RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)
+        Column(Modifier.padding(end = if (wide) 16.dp else 0.dp).fillMaxWidth().clip(shape).background(fieldColor)
             .statusBarsPadding().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("APK Installer", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.86f), style = MaterialTheme.typography.titleMedium)
             Parcel(fieldInk, Modifier.padding(top = 4.dp).size(216.dp))

@@ -337,7 +337,8 @@ private fun ReportPage(back: () -> Unit, padding: PaddingValues, actions: Action
     }
     SwitchRow("Include app and device details", details, include) { include = it }
     GroupTitle("What will be sent")
-    Soft(body)
+    // Shown without the ** marks that GitHub turns into bold headings.
+    Soft(body.replace("**", ""))
     Text("Reports are public on GitHub. Leave out private information.", Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.bodyMedium)
     MainButton("Continue on GitHub", { actions.link(reportLink(idea, title, body)) }, enabled = title.isNotBlank() && happened.isNotBlank(), glyph = Glyphs.Link)
     Spacer(Modifier.height(8.dp))

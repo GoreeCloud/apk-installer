@@ -49,6 +49,8 @@ class ScreenshotsTest {
 
     // Compose nodes don't answer platform text search, so walk the live tree.
     private fun find(test: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+        // Without this, a search right after a screen change can see the previous screen.
+        if (Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
         val queue = java.util.ArrayDeque<AccessibilityNodeInfo>()
         instrumentation.uiAutomation.rootInActiveWindow?.let(queue::add)
         var seen = 0
