@@ -1,0 +1,25 @@
+<resources>
+    <color name="widget_field">#326B42</color>
+    <color name="widget_field_text">#FFFFFF</color>
+    <color name="widget_field_soft">#D5F3D9</color>
+    <color name="widget_field_top">#D5F3D9</color>
+    <color name="widget_field_left">#A9E0B3</color>
+    <color name="widget_field_right">#7DBE8B</color>
+    <color name="widget_field_beam">#FFFFFF</color>
+    <color name="widget_field_button">#FFFFFF</color>
+    <color name="widget_field_button_text">#1B502C</color>
+    <color name="widget_paper">#EDF6EE</color>
+    <color name="widget_text">#15291B</color>
+    <color name="widget_soft">#496150</color>
+    <color name="widget_top">#8CCB99</color>
+    <color name="widget_left">#5B9E6C</color>
+    <color name="widget_right">#326B42</color>
+    <color name="widget_line">#326B42</color>
+    <color name="widget_beam_idle">#80326B42</color>
+    <color name="widget_button">#326B42</color>
+    <color name="widget_button_text">#FFFFFF</color>
+    <color name="widget_rule">#CFE2D2</color>
+    <color name="widget_bad">#B3261E</color>
+    <color name="widget_wire">#6F9A7B</color>
+    <color name="widget_press">#33808080</color>
+</resources>

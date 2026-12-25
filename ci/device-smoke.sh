@@ -91,3 +91,9 @@ event_evidence after-sets
 "${adb_target[@]}" pull "/sdcard/Android/data/$pkg/files/screens" "$RUNNER_TEMP/gc-screens"
 grep -q 'OK (1 test)' "$work/screens.txt"
 event_evidence after-screens
+
+# The home screen widgets: every state as a picture, then on a real widget host.
+"${adb_target[@]}" shell am instrument -w -r -e disposableEmulator true -e class com.goreecloud.apkinstaller.WidgetsTest "$pkg.test/androidx.test.runner.AndroidJUnitRunner" | tee "$work/widgets.txt"
+"${adb_target[@]}" pull "/sdcard/Android/data/$pkg/files/widgets" "$RUNNER_TEMP/gc-screens/widgets"
+grep -q 'OK (2 tests)' "$work/widgets.txt"
+event_evidence after-widgets

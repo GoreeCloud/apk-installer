@@ -683,7 +683,9 @@ class InstallerDeviceTest {
             ensureFocusedInstaller("Installer focused before set submission")
             onResumedActivity { InstallController.install(context) }
             await("Set confirmation ticket") { InstallController.state.value.pending }
-            continueFromFocusedInstaller()
+            // Continue the way the home screen widget does.
+            assertEquals(WidgetAct.CONTINUE, waitingFace(InstallController.state.value, true, null, null, false).act)
+            main { context.startActivity(WidgetDoorActivity.intent(context, WidgetAct.CONTINUE)) }
             clickSystemButton("Install")
             await("Set installed") { completedPackageForLaunch(InstallController.state.value) == set }
             val paths = shell("pm path " + set)
@@ -694,6 +696,8 @@ class InstallerDeviceTest {
                     InstallHistory.entries.value.any { it.packageName == set && !it.succeeded }
             }
             assertTrue(File(context.cacheDir, "apk-stage").listFiles().orEmpty().isEmpty())
+            assertEquals("Android showed that this app is new", "", InstallHistory.entries.value.first { it.packageName == set && it.succeeded }.previous)
+            assertEquals(WidgetBox.DONE, waitingFace(InstallController.state.value, true, InstallController.resultAge(context), null, true).box)
 
             // The set has a launcher entry, so Android lets the review see it and compare signers.
             assertEquals(SignerMatch.SAME, load("complete").signer.match)

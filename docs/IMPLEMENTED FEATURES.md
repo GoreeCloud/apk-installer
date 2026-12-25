@@ -1,6 +1,6 @@
 # Implemented features
 
-Android only. Development preview 0.2.0-dev.
+Android only. Development preview 0.3.0-dev.
 
 **Evidence:** hosted checks run on every pull request. They cover unit tests, lint, the APK permission check, and tests on an Android 15 (API 35) emulator. See the [Actions page](https://github.com/GoreeCloud/apk-installer/actions) for the exact commit. Nothing in 0.2.0-dev has been tested on a phone.
 
@@ -16,6 +16,7 @@ Android only. Development preview 0.2.0-dev.
 | Permissions in plain words and comparison | Unit tests; emulator | Permissions without plain words show their Android name |
 | Failure explanations | Unit tests; emulator for one refusal and one cancellation | Android sometimes gives no reason |
 | Install history, search and export | Unit tests; emulator for recording and clearing | Newest 200 entries |
+| Home screen widgets: Waiting install and Last installs | Unit tests; emulator: every state in light and dark, large text, and use on a widget host | Results show for about an hour. Not yet checked with a screen reader |
 | Save a copy of an installed app | Unit tests for the file format | Saving through Android's picker is not tested automatically |
 | Open the installed app | Emulator | Only apps with a launcher screen |
 | Introduction, themes, settings, help, reports and About | Rendered on the emulator in light and dark, with large text and at tablet size | No screen reader test yet |

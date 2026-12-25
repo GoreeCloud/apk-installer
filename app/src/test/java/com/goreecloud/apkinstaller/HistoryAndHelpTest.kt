@@ -13,7 +13,9 @@ class HistoryAndHelpTest {
         val line = encodeHistory(entry)
         assertFalse(line.contains('\n'))
         assertEquals(entry, decodeHistory(line))
-        for (bad in listOf("", "x", line.substringBeforeLast('\t'), line + "\textra", "%ZZ\t".repeat(10), "a".repeat(9000))) assertNull(decodeHistory(bad))
+        // One field fewer is a record from before the replaced version was kept. Two fewer is damage.
+        assertEquals(entry, decodeHistory(line.substringBeforeLast('\t')))
+        for (bad in listOf("", "x", line.substringBeforeLast('\t').substringBeforeLast('\t'), line + "\textra", "%ZZ\t".repeat(10), "a".repeat(9000))) assertNull(decodeHistory(bad))
     }
 
     @Test fun historySearchCoversNamesVersionsAndFingerprints() {

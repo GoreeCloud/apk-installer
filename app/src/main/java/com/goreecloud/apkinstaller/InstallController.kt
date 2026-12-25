@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -56,6 +57,9 @@ internal fun numericVersion(info: PackageInfo): Long? =
         .takeIf { it >= 0L }
 
 internal object InstallController {
+    internal const val PREPARING = "Preparing Android installation…"
+    internal const val SUBMITTED = "Waiting for Android installation review…"
+    internal const val SENT = "Confirmation sent to Android. Check session status if no result arrives."
     internal const val SUCCESS = "Android reported successful installation."
     internal const val SOURCE_REQUIRED = "Allow APK Installer as an installation source in Android settings, then explicitly select Install again."
     internal const val SOURCE_ALLOWED = "Installation source allowed. Select Install to continue. Signature trust has not been established."
@@ -63,6 +67,11 @@ internal object InstallController {
     private val mutable = MutableStateFlow(ScreenState())
     val state = mutable.asStateFlow()
     private var initialized = false
+    @Volatile private var sentAt: Long? = null
+    /** Time since the person continued to Android's own dialog, in this process. */
+    fun sentAge(): Long? = sentAt?.let { SystemClock.elapsedRealtime() - it }
+    /** Time since Android's last answer. Null when it was never recorded, negative when the clock went back. */
+    fun resultAge(c: Context): Long? = prefs(c).getLong("status_time", 0L).takeIf { it > 0L }?.let { System.currentTimeMillis() - it }
     // Keep the ticket strongly referenced while this process lives. OS lookup after
     // process death is best-effort, not a guarantee that Android retained the token.
     private var heldConfirmation: PendingIntent? = null
@@ -104,6 +113,7 @@ internal object InstallController {
             left.delete()
         }
         InstallHistory.load(c)
+        Widgets.follow(c)
     }
     private fun reconcile(c: Context) {
         val p = prefs(c)
@@ -172,9 +182,10 @@ internal object InstallController {
         val subject = SubmissionSubject.from(preview.packageName, preview.label, preview.version, preview.incomingVersionCode)
         val record = HistoryEntry(System.currentTimeMillis(), preview.packageName, preview.label, preview.version,
             preview.incomingVersionCode ?: -1L, preview.installSize, preview.receipt.sha256,
-            preview.signer.certificates.joinToString(","), preview.chosen.size, -1, "")
+            preview.signer.certificates.joinToString(","), preview.chosen.size, -1, "",
+            preview.installedVersionName?.takeIf { it.isNotBlank() && preview.installedVersionCode != null }?.let { safePackageLabel(it, "Unknown") })
         ReviewedIcon.keep(preview.packageName, preview.icon)
-        mutable.value = prior.copy(busy = true, message = "Preparing Android installation…")
+        mutable.value = prior.copy(busy = true, message = PREPARING)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
@@ -225,7 +236,7 @@ internal object InstallController {
                 }
             }
             if (mutable.value.busy) {
-                if (result.isSuccess) mutable.value = ScreenState(active = true, subject = subject, message = "Waiting for Android installation review…")
+                if (result.isSuccess) mutable.value = ScreenState(active = true, subject = subject, message = SUBMITTED)
                 else {
                     preview.discard()
                     reconcile(c)
@@ -269,18 +280,20 @@ internal object InstallController {
             val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)?.let { safePackageLabel(it, "") }
             val record = p.getString("submitted_record", null)?.let(::decodeHistory)
             p.edit().remove("id").remove("token").remove("awaiting_confirmation").remove("submitted_record")
-                .putString("status", message).putInt("status_code", status).putString("status_detail", detail).commit()
+                .putString("status", message).putLong("status_time", System.currentTimeMillis()).putInt("status_code", status).putString("status_detail", detail).commit()
             mutable.value = ScreenState(message = message, subject = readSubject(p),
                 failure = if (status == PackageInstaller.STATUS_SUCCESS) null else explainFailure(status, detail))
             if (record != null && AppSettings.keepHistory(c)) InstallHistory.add(c,
-                record.copy(time = System.currentTimeMillis(), status = status, reason = failureReason(detail).orEmpty()))
+                record.copy(time = System.currentTimeMillis(), status = status, reason = failureReason(detail).orEmpty(),
+                    previous = record.previous ?: "".takeIf { status == PackageInstaller.STATUS_SUCCESS && isFirstInstall(c, record.packageName) }))
         }
     }
     fun continueConfirmation(c: Context): Boolean {
         val sent = runCatching { ticket(c)?.send() ?: return false; true }.getOrDefault(false)
         if (sent) {
             heldConfirmation = null
-            mutable.value = ScreenState(active = true, subject = readSubject(prefs(c)), message = "Confirmation sent to Android. Check session status if no result arrives.")
+            sentAt = SystemClock.elapsedRealtime()
+            mutable.value = ScreenState(active = true, subject = readSubject(prefs(c)), message = SENT)
         }
         return sent
     }
@@ -323,6 +336,10 @@ internal object InstallController {
         mutable.value = ScreenState()
     }
 }
+/** True only when Android shows this app and says it was never here before. A hidden app stays unknown. */
+private fun isFirstInstall(c: Context, packageName: String): Boolean =
+    runCatching { c.packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime } }.getOrDefault(false)
+
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         InstallController.onResult(context.applicationContext, intent)
