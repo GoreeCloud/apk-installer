@@ -49,12 +49,14 @@ refuse() {
 GC_QA_QEMU=0 refuse not-an-emulator 35
 GC_QA_SDK=26 refuse wrong-api 35
 GC_QA_STATE=offline refuse offline 35
-refuse unsupported-api 29
-grep -Fq 'Unsupported disposable emulator API level.' "$tmp/output"
-[[ ! -s "$GC_QA_ADB_TRACE" ]]
+for api in 25 27 37; do
+  refuse unsupported-api "$api"
+  grep -Fq 'Unsupported disposable emulator API level.' "$tmp/output"
+  [[ ! -s "$GC_QA_ADB_TRACE" ]]
+done
 
 # The device scripts must refuse to run outside hosted CI, before any ADB command.
-for script in device-smoke.sh test_packageguard_art.sh test_packageguard_app.sh; do
+for script in device-smoke.sh test_packageguard_art.sh test_packageguard_app.sh test_part_signers_app.sh; do
   : > "$GC_QA_ADB_TRACE"
   if env -u GITHUB_ACTIONS -u RUNNER_ENVIRONMENT bash "ci/$script" 35 > "$tmp/output" 2>&1; then
     echo "$script ran outside hosted CI" >&2
