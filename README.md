@@ -4,7 +4,7 @@
 
 APK Installer is a native Android app that shows you what is inside an APK before you install it. It is written in Kotlin and Jetpack Compose, works offline, and has no internet permission, ads, tracking or account.
 
-This is a development preview (0.1.5-dev), not a release. No APK is published here.
+This is a development preview (0.4.0-dev), not a release. No APK is published here.
 
 ## What it does today
 

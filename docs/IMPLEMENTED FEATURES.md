@@ -1,6 +1,6 @@
 # Implemented features
 
-Android only. Development preview 0.3.0-dev.
+Android only. Development preview 0.4.0-dev.
 
 **Evidence:** hosted checks run on every pull request. They cover unit tests, lint, the APK permission check, and tests on an Android 15 (API 35) emulator. See the [Actions page](https://github.com/GoreeCloud/apk-installer/actions) for the exact commit. Nothing in 0.2.0-dev has been tested on a phone.
 

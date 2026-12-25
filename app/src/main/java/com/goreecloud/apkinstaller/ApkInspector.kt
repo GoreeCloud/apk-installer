@@ -5,14 +5,20 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
+import android.content.pm.SigningInfo
+import android.content.pm.SigningInfoException
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import android.system.Os
 import android.util.TypedValue
+import androidx.annotation.RequiresApi
 import java.io.File
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -26,6 +32,9 @@ internal object ApkInspector {
     @Suppress("DEPRECATION")
     private const val CONTENT_FLAGS = PackageManager.GET_PERMISSIONS or PackageManager.GET_ACTIVITIES or
         PackageManager.GET_SERVICES or PackageManager.GET_RECEIVERS or PackageManager.GET_PROVIDERS
+
+    /** Longest time spent on naming the part that doesn't match. */
+    private const val PART_SEARCH_MILLIS = 20_000L
 
     fun inspect(c: Context, uri: Uri): ImportPreview {
         require(uri.scheme == "content") { "Choose a file with Android's file picker." }
@@ -79,16 +88,19 @@ internal object ApkInspector {
         }
         val staged = stageSplitCandidates(archive, dir)
         try {
-            val described = staged.candidates.map { it.member to readSplitManifest(it.file) }
-            val plan = planParts(described, device(c))
+            val manifests = staged.candidates.map { it.member to readSplitManifest(it.file) }
+            val plan = planParts(manifests, device(c))
             val base = staged.candidates.first { it.member == plan.parts.single { p -> p.kind == PartKind.BASE }.member }
             val abis = plan.parts.filter { it.kind == PartKind.PROCESSOR }.mapNotNull { it.value }.distinct()
             val native = abis.ifEmpty { inspectArchive(base.file).nativeAbis }
             // Reading is done, so the copy of the outer file is no longer needed.
             archive.delete()
             val parts = staged.candidates.map { InstallPart(it.member, it.file, it.receipt) }
-            return describe(c, base.file, receipt, native).copy(parts = parts, plan = plan,
-                stagedDir = base.file.parentFile, extraDataFiles = extraData)
+            val described = describe(c, base.file, receipt, native)
+            val signers = if (described.signer.status != SignerStatus.CONFIRMED || parts.size < 2) null
+                else partSigners(c.packageManager, base.file, parts.filter { it.file != base.file }, dir)
+            return described.copy(parts = parts, plan = plan,
+                stagedDir = base.file.parentFile, extraDataFiles = extraData, partSigners = signers)
         } catch (e: Exception) {
             runCatching { staged.close() }
             throw e
@@ -155,6 +167,52 @@ internal object ApkInspector {
         return SignerReview(SignerStatus.CONFIRMED, prints,
             (names["O"] ?: names["CN"])?.let { safePackageLabel(it, "").ifBlank { null } }, match,
             names["CN"].equals("Android Debug", ignoreCase = true))
+    }
+
+    /**
+     * Android 15 and later verify each file by itself and say who signed it. Older versions
+     * read a folder of parts as one app, and accept it only when every part is valid and has
+     * the same signer. Newer versions don't check the other parts in a folder, so the folder
+     * must never be used there: it would call any part a match.
+     */
+    private fun partSigners(pm: PackageManager, base: File, others: List<InstallPart>, dir: File): PartSignerReview {
+        if (Build.VERSION.SDK_INT >= 35)
+            return compareVerifiedSigners(FileVerifier.verify(base), others.associate { it.member to FileVerifier.verify(it.file) })
+        val files = others.associate { it.member to it.file }
+        val end = SystemClock.elapsedRealtime() + PART_SEARCH_MILLIS
+        return compareSetSigners(files.keys.toList(), { SystemClock.elapsedRealtime() < end }) { members ->
+            runCatching { checkTogether(pm, listOf(base) + members.map(files::getValue), dir) }.getOrDefault(SetCheck.UNREADABLE)
+        }
+    }
+
+    @RequiresApi(35)
+    private object FileVerifier {
+        fun verify(file: File): VerifiedFile = try {
+            val info = PackageManager.getVerifiedSigningInfo(file.absolutePath, SigningInfo.VERSION_JAR)
+            VerifiedFile(true, info.apkContentsSigners.orEmptySignatures().map(::fingerprint).sorted())
+        } catch (e: SigningInfoException) {
+            VerifiedFile(false, emptyList())
+        } catch (e: RuntimeException) {
+            VerifiedFile(true, emptyList())
+        }
+    }
+
+    /** The folder holds links to the staged files, so nothing is copied. */
+    private fun checkTogether(pm: PackageManager, files: List<File>, dir: File): SetCheck {
+        val folder = Files.createTempDirectory(dir.toPath(), "signers-").toFile()
+        val links = files.indices.map { File(folder, "part-$it.apk") }
+        try {
+            files.forEachIndexed { i, file -> Os.symlink(file.absolutePath, links[i].absolutePath) }
+            val plain = runCatching { pm.getPackageArchiveInfo(folder.absolutePath, 0) }.getOrNull()
+            // Only a full reading of every part can say anything about their signers.
+            if (plain == null || plain.splitNames.orEmpty().size != files.size - 1) return SetCheck.UNREADABLE
+            val signed = runCatching { pm.getPackageArchiveInfo(folder.absolutePath, signingFlags) }.getOrNull() ?: return SetCheck.REFUSED
+            return if (currentSigners(signed).isEmpty()) SetCheck.UNREADABLE else SetCheck.ACCEPTED
+        } finally {
+            // Deletes the links, not the files they point to.
+            links.forEach { it.delete() }
+            folder.delete()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -229,4 +287,4 @@ internal fun findingsFor(p: PackagePreview, sdk: Int = Build.VERSION.SDK_INT,
     sdk, p.targetSdk, comparePackageVersions(p.incomingVersionCode, p.installedVersionCode), p.signer,
     compareDeviceAbis(p.nativeAbis, abis), p.incomingPermissions,
     comparePermissionRequests(p.incomingPermissions, p.installedPermissions), p.contents,
-    p.plan?.missing.orEmpty(), p.extraDataFiles))
+    p.plan?.missing.orEmpty(), p.extraDataFiles, partSignerFinding(p.partSigners, p.plan)))

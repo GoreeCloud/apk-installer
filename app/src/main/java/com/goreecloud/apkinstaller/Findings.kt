@@ -31,7 +31,8 @@ internal data class FindingInput(
     val changes: PermissionChanges?,
     val contents: PackageContents?,
     val missingParts: List<String> = emptyList(),
-    val extraDataFiles: Int = 0
+    val extraDataFiles: Int = 0,
+    val parts: Finding? = null
 )
 
 /** Oldest target Android will install without a developer override. */
@@ -58,6 +59,7 @@ internal fun reviewFindings(i: FindingInput): List<Finding> {
             "Android didn't share signer details for this file. It still checks the signature when you install.")
         SignerStatus.CONFIRMED -> Unit
     }
+    i.parts?.let(out::add)
     when (i.signer.match) {
         SignerMatch.DIFFERENT -> add(FindingLevel.STOP, "Signed by someone else",
             "The app you have now was signed with a different key. Android refuses this kind of update. If you didn't expect it, don't install the file.")

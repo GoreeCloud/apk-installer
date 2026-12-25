@@ -29,7 +29,7 @@ class ScreenshotsTest {
         p.color = 0xFFFFF6E0.toInt(); c.drawCircle(108f, 100f, 46f, p)
     }
     private fun config(name: String) = SplitDescriptor("org.example.trailbook", 412, name, SplitRole.CONFIGURATION)
-    private fun preview(stop: Boolean = false): PackagePreview {
+    private fun preview(stop: Boolean = false, wrongPart: Boolean = false): PackagePreview {
         val f = File("none"); val sizes = listOf(18_400_000L, 6_100_000L, 5_900_000L, 1_300_000L, 90_000L, 85_000L)
         val items = listOf("base.apk" to SplitDescriptor("org.example.trailbook", 412, null, SplitRole.BASE), "a" to config("config.x86_64"),
             "b" to config("config.arm64_v8a"), "c" to config("config.xxhdpi"), "d" to config("config.en"), "e" to config("config.de"))
@@ -39,7 +39,9 @@ class ScreenshotsTest {
             old, listOf("arm64-v8a", "x86_64"), items.mapIndexed { i, x -> InstallPart(x.first, f, CopyReceipt(sizes[i], hash)) },
             planParts(items, DeviceProfile(listOf("x86_64", "arm64-v8a"), 420, listOf("en"))), null,
             SignerReview(SignerStatus.CONFIRMED, listOf(hash.reversed()), "Example Trails", if (stop) SignerMatch.DIFFERENT else SignerMatch.SAME),
-            PackageContents(14, 3, 4, 2, 5, debuggable = false, clearText = false), icon())
+            PackageContents(14, 3, 4, 2, 5, debuggable = false, clearText = false), icon(),
+            partSigners = PartSignerReview(wrongPart, items.drop(1).associate { (member, _) ->
+                member to if (wrongPart && member == "a") PartSignature(PartSigner.OTHER, listOf(hash)) else PartSignature(PartSigner.SAME, listOf(hash.reversed())) }))
     }
     private val subject = requireNotNull(SubmissionSubject.from("org.example.trailbook", "Trailbook", "4.1.2", 412))
     private val history = listOf(
@@ -105,6 +107,11 @@ class ScreenshotsTest {
             shot("review", review); shot("review-dark", review, dark = true)
             shot("review-permissions", review) { tap("Permissions") }
             shot("review-parts", review) { tap("Parts"); scroll() }
+            val wrongPart = ScreenState(preview = preview(wrongPart = true), message = "Ready")
+            shot("review-wrong-part", wrongPart); shot("review-wrong-part-dark", wrongPart, dark = true)
+            shot("review-wrong-part-list", wrongPart) { tap("Parts"); scroll() }
+            shot("review-wrong-part-signature", wrongPart) { tap("Signature"); scroll() }
+            shot("review-signature", review) { tap("Signature"); scroll() }
             shot("review-stop", ScreenState(preview = preview(true), message = "Ready"))
             shot("waiting", ScreenState(active = true, pending = true, subject = subject, message = "Android requires confirmation. Continue to the system dialog."))
             shot("success", ScreenState(message = InstallController.SUCCESS, subject = subject))

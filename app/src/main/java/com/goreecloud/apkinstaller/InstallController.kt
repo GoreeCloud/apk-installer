@@ -31,7 +31,7 @@ internal data class PackagePreview(val file: File, val packageName: String, val 
     val parts: List<InstallPart> = listOf(InstallPart("base.apk", file, receipt)),
     val plan: PartPlan? = null, val stagedDir: File? = null,
     val signer: SignerReview = SignerReview(), val contents: PackageContents? = null,
-    val icon: Bitmap? = null, val extraDataFiles: Int = 0) {
+    val icon: Bitmap? = null, val extraDataFiles: Int = 0, val partSigners: PartSignerReview? = null) {
     /** The parts that will be sent to Android, base first. */
     val chosen: List<InstallPart> get() = plan?.selected?.sortedBy { it.kind.ordinal }
         ?.mapNotNull { choice -> parts.firstOrNull { it.member == choice.member } } ?: parts

@@ -232,7 +232,7 @@ private fun Review(p: PackagePreview, message: String, actions: Actions) {
         Column(Modifier.padding(vertical = 6.dp)) { findings.forEach { FindingRow(it) } }
         Soft("These checks don't scan for malware. Install apps only from sources you trust.", Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        SignerFold(p.signer)
+        SignerFold(p.signer, p.partSigners)
         PermissionFold(p, changes)
         p.plan?.takeIf { it.parts.size > 1 }?.let { PartsFold(p, it, actions) }
         DeviceFold(p)
@@ -252,11 +252,11 @@ private fun Review(p: PackagePreview, message: String, actions: Actions) {
 }
 
 @Composable
-private fun SignerFold(s: SignerReview) {
+private fun SignerFold(s: SignerReview, parts: PartSignerReview?) {
     Fold(Glyphs.Key, "Signature", when (s.status) {
         SignerStatus.REFUSED -> "Not valid"
         SignerStatus.UNAVAILABLE -> "Checked by Android when you install"
-        SignerStatus.CONFIRMED -> when (s.match) {
+        SignerStatus.CONFIRMED -> if (parts?.refused == true) "Main app valid, but a part doesn't match" else when (s.match) {
             SignerMatch.SAME -> "Valid. Same signer as the app you have"
             SignerMatch.ROTATED -> "Valid. Signer changed with proof"
             SignerMatch.DIFFERENT -> "Valid, but from a different signer"
@@ -265,6 +265,11 @@ private fun SignerFold(s: SignerReview) {
     }) {
         if (s.name != null) Fact("Name in certificate", s.name)
         s.certificates.forEach { Soft("Signer fingerprint"); Print(it) }
+        if (parts != null) Soft(when {
+            parts.refused -> "Not every part has this signer. Open Parts to see which."
+            parts.parts.values.all { it.signer == PartSigner.SAME } -> "All ${parts.parts.size + 1} parts have this signer."
+            else -> "Android compares the signers of the other parts when you install."
+        })
         Soft("A valid signature means the file hasn't changed since it was signed. Anyone can put any name in a certificate, so it doesn't prove who made the app.",
             style = MaterialTheme.typography.bodySmall)
     }
@@ -299,15 +304,6 @@ private fun PermissionFold(p: PackagePreview, changes: PermissionChanges?) {
     }
 }
 
-private fun partTitle(p: PartChoice): String = when (p.kind) {
-    PartKind.BASE -> "Main app"
-    PartKind.FEATURE -> "Feature: ${p.value}"
-    PartKind.PROCESSOR -> "Processor: ${p.value}"
-    PartKind.SCREEN -> "Screen: ${p.value}"
-    PartKind.LANGUAGE -> "Language: " + java.util.Locale.forLanguageTag(p.value.orEmpty().replace('_', '-')).displayLanguage.ifEmpty { p.value.orEmpty() }
-    PartKind.OTHER -> p.value ?: "Other part"
-}
-
 @Composable
 private fun PartsFold(p: PackagePreview, plan: PartPlan, actions: Actions) {
     val context = LocalContext.current
@@ -320,7 +316,19 @@ private fun PartsFold(p: PackagePreview, plan: PartPlan, actions: Actions) {
                 Checkbox(part.selected, null, enabled = !part.locked)
                 Column(Modifier.weight(1f)) {
                     Text(partTitle(part), style = MaterialTheme.typography.bodyLarge)
-                    if (part.locked) Soft(if (part.selected) "Needed" else "For other devices", style = MaterialTheme.typography.bodySmall)
+                    val signature = p.partSigners?.parts?.get(part.member)
+                    val signer = signature?.signer
+                    val notes = listOfNotNull(if (!part.locked) null else if (part.selected) "Needed" else "For other devices",
+                        "Same signer".takeIf { signer == PartSigner.SAME }, "Signer not checked".takeIf { signer == PartSigner.UNKNOWN })
+                    if (notes.isNotEmpty()) Soft(notes.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                    if (signer?.wrong == true) {
+                        Text(when (signer) {
+                            PartSigner.OTHER -> "Signed by someone else"
+                            PartSigner.BROKEN -> "Signature isn't valid"
+                            else -> "Doesn't match the main app"
+                        }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        signature.certificates.forEach { Print(it) }
+                    }
                 }
                 Soft(Formatter.formatFileSize(context, size), style = MaterialTheme.typography.bodySmall)
             }
