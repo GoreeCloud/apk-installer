@@ -19,8 +19,17 @@ Android only. Development preview 0.2.0-dev.
 | Save a copy of an installed app | Unit tests for the file format | Saving through Android's picker is not tested automatically |
 | Open the installed app | Emulator | Only apps with a launcher screen |
 | Introduction, themes, settings, help, reports and About | Rendered on the emulator in light and dark, with large text and at tablet size | No screen reader test yet |
-| Refuse unexpected permissions or components in a build | Script tests; every build | Covers the debug build only |
+| Refuse unexpected permissions or components in a build | Script tests; every build | Covers the debug and the release build |
+| Release build without debug, test or unused parts | Script tests; emulator: it starts and reviews an app file | Has no signature, so it can't be installed. Installing an app with it is not tested |
 
 ## Open problem
 
-Google Play Protect blocked a debug build as harmful on December 11, 2026. A limited review of the permissions, first-party source and dependencies found no cause. That is not a clearance.
+Google Play Protect blocked a debug build as harmful on December 11, 2026. Google gives no reason. The most likely one is `REQUEST_INSTALL_PACKAGES`, the permission to install other apps:
+
+- Other projects report the same block on apps from outside the Play Store. [One of them](https://github.com/Gr33ndev/OpenAmpere/issues/610) tested copies of its app that differed in their install permissions: every copy with one was blocked, and the copies with none were rated safe.
+- Our own launcher has the same debug signature, the same debug switch and the same library code, plus network and contacts permissions. Play Protect only offered to scan it.
+- The blocked file has an ordinary archive layout, no hidden files, no network permission, and no code that loads other code or runs commands.
+
+This is not proof, and not a clearance. An installer can't work without this permission, so the way forward is a properly signed release build and [Google's appeal](https://support.google.com/googleplay/android-developer/contact/protectappeals).
+
+The debug build also carried unused library code that mentions the phone's identity number, screen sharing and network connections. The release build leaves it out and is about 1.5 MB instead of 13 MB.

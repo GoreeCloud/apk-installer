@@ -18,6 +18,7 @@ No version has been released.
 
 **Changed**
 
+- A release build without debug, test or unused parts, about 1.5 MB instead of 13 MB. It has no signature yet.
 - Every screen is redesigned in light and dark, with a navigation bar on phones and a rail on wide screens.
 - New app icon, See through the parcel, and a matching splash screen.
 - Also opens APKM and XAPK files by type, and accepts shared ZIP and general files.
@@ -25,7 +26,7 @@ No version has been released.
 
 **Known problems**
 
-- The Play Protect block from December 11, 2026 is not explained.
+- Play Protect blocked an earlier debug build on December 11, 2026. The likely reason is the permission to install apps.
 
 ## 2026-12-24 — Standalone repository
 
