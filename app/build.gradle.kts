@@ -9,8 +9,8 @@ android {
         applicationId = "com.goreecloud.apkinstaller"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.3.0-dev"
+        versionCode = 9
+        versionName = "0.4.0-dev"
         // Shown on the About page. Hosted builds pass the exact commit and its date.
         buildConfigField("String", "REVISION", "\"" + (System.getenv("GC_REVISION") ?: "local").take(12) + "\"")
         buildConfigField("String", "BUILD_DATE", "\"" + (System.getenv("GC_BUILD_DATE") ?: "local build").take(12) + "\"")

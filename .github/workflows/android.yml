@@ -106,7 +106,7 @@ jobs:
       - name: Build inert app sets for split installation tests
         run: |
           python3 -B ci/build-split-sets.py "$RUNNER_TEMP/gc-split-sets"
-          printf 'GC_SPLIT_SETS_DIGEST=%s\n' "$(cd "$RUNNER_TEMP/gc-split-sets"; sha256sum complete.apks missing.apks mixed.apks damaged.apks stranger.apks | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          printf 'GC_SPLIT_SETS_DIGEST=%s\n' "$(cd "$RUNNER_TEMP/gc-split-sets"; sha256sum complete.apks missing.apks mixed.apks damaged.apks stranger.apks altered.apks rotated.apks | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
       - name: Seal and verify the exact disposable APKs
         run: |
           set -euo pipefail
@@ -197,3 +197,47 @@ jobs:
           script: |
             bash ci/test_packageguard_art.sh 26
             bash ci/test_packageguard_app.sh 26
+  part-signers:
+    name: Signers of parts on Android API ${{ matrix.api }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # The versions on each side of a change in how Android answers. Versions 28 and 31 to 33
+        # gave the same answers as their neighbors in run 51780728318 (December 25, 2026).
+        api: [26, 29, 30, 34, 35, 36]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platform-tools
+      - run: sdkmanager --install "platforms;android-37.1" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          gradle-version: '9.5.0'
+      - name: Build the app and its device tests
+        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+      - name: Build inert app sets
+        run: python3 -B ci/build-split-sets.py "$RUNNER_TEMP/gc-split-sets"
+      - name: Enable KVM on disposable hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Ask this Android version about right and wrong parts
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            bash ci/test_part_signers.sh emulator-5554 "$RUNNER_TEMP/gc-split-sets"
+            bash ci/test_part_signers_app.sh ${{ matrix.api }} "$RUNNER_TEMP/gc-split-sets"

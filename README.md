@@ -4,14 +4,14 @@
 
 APK Installer is a native Android app that shows you what is inside an APK before you install it. It is written in Kotlin and Jetpack Compose, works offline, and has no internet permission, ads, tracking or account.
 
-This is a development preview (0.1.5-dev), not a release. No APK is published here.
+This is a development preview (0.4.0-dev), not a release. No APK is published here.
 
 ## What it does today
 
 - **Opens an app file** from Android's file picker, or from another app through Open with or Share: APK, APKS, XAPK, APKM, and ZIP files that hold one app.
 - **Installs apps that come in several parts.** It picks the parts your device needs, lets you add languages and optional parts, and says when a part is missing.
 - **Sums up what to check** in plain words, such as a different signer, new permissions, powerful access, a debug build or an older version.
-- **Checks the signature through Android** and compares the signer with the app you already have.
+- **Checks the signature through Android**, compares the signer with the app you already have, and names any part that doesn't match (Android 11 to 14, and 16 and later).
 - **Explains permissions**, device requirements and what's inside, and compares the file with a published SHA-256 fingerprint.
 - **Hands the app to Android to install.** Android always asks you to confirm. If it refuses, APK Installer says why and what to try.
 - **Has two home screen widgets**, Waiting install and Last installs, which hide app names until you allow them.
