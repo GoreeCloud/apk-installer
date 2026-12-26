@@ -663,20 +663,21 @@ class InstallerDeviceTest {
             assertEquals(FindingLevel.STOP, headline(findingsFor(damaged)).level)
             checkpoint("Broken signature reported before installation")
 
+            // Android 15 can't compare the parts here. PartSignersDeviceTest covers the versions that can.
+            assertEquals("Expectations below are for Android 15", 35, Build.VERSION.SDK_INT)
             fun signers(p: PackagePreview) = p.plan!!.parts.associate { it.descriptor.splitName to p.partSigners?.of(it.member) }
             val altered = load("altered")
             assertEquals("Main part is intact", SignerStatus.CONFIRMED, altered.signer.status)
-            assertEquals(mapOf(null to null, "config.x86_64" to (if (Build.VERSION.SDK_INT >= 36) PartSigner.BROKEN else PartSigner.MISMATCH), "config.en" to PartSigner.SAME), signers(altered))
-            assertTrue(findingsFor(altered).any { it.level == FindingLevel.STOP && it.title == "One part doesn't match" })
-            checkpoint("Part changed after signing named before installation")
+            assertEquals(mapOf(null to null, "config.x86_64" to PartSigner.UNKNOWN, "config.en" to PartSigner.UNKNOWN), signers(altered))
+            assertTrue(findingsFor(altered).any { it.level == FindingLevel.NOTE && it.title == "Signers of the parts not compared here" })
+            checkpoint("Changed part never shown as a match")
 
-            // The review names the wrong part, and Android still refuses it when asked anyway.
+            // Android itself must refuse this one.
             val mixed = load("mixed")
             assertEquals(emptyList<String>(), mixed.plan?.missing)
             assertEquals(SignerStatus.CONFIRMED, mixed.signer.status)
-            assertEquals(mapOf(null to null, "config.x86_64" to (if (Build.VERSION.SDK_INT >= 36) PartSigner.OTHER else PartSigner.MISMATCH)), signers(mixed))
-            assertEquals(FindingLevel.STOP, headline(findingsFor(mixed)).level)
-            checkpoint("Part from another signer named before installation")
+            assertEquals(mapOf(null to null, "config.x86_64" to PartSigner.UNKNOWN), signers(mixed))
+            checkpoint("Part from another signer never shown as a match")
             onResumedActivity { InstallController.install(context) }
             await("Android refused parts from different signers") {
                 val s = InstallController.state.value
@@ -690,7 +691,7 @@ class InstallerDeviceTest {
             assertEquals(SignerStatus.CONFIRMED, complete.signer.status)
             assertEquals("4.2", complete.version)
             assertEquals(3, complete.partSigners!!.parts.size)
-            assertTrue(complete.partSigners.parts.values.all { it.signer == PartSigner.SAME })
+            assertTrue(complete.partSigners.parts.values.all { it.signer == PartSigner.UNKNOWN })
             assertFalse(findingsFor(complete).any { it.level == FindingLevel.STOP })
             assertEquals(setOf(null, "config.x86_64", "config.en"), complete.plan!!.selected.map { it.descriptor.splitName }.toSet())
             assertEquals(3, complete.chosen.size)
@@ -719,7 +720,6 @@ class InstallerDeviceTest {
             val rotated = load("rotated")
             assertEquals(SignerStatus.CONFIRMED, rotated.signer.status)
             assertEquals(SignerMatch.ROTATED, rotated.signer.match)
-            assertEquals(setOf(PartSigner.SAME), rotated.partSigners!!.parts.values.map { it.signer }.toSet())
             assertTrue(findingsFor(rotated).any { it.level == FindingLevel.GOOD && it.title == "Signer changed with proof" })
             checkpoint("Changed key with proof recognized")
             val stranger = load("stranger")

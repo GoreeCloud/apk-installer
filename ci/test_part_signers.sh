@@ -38,6 +38,13 @@ result="$("${a[@]}" shell "CLASSPATH=$r/probe.jar timeout 90 app_process / PartS
 printf '%s\n' "$result" | grep '^PART_SIGNERS'
 # The way that ApkInspector uses on this version must be right every time.
 api="$("${a[@]}" shell getprop ro.build.version.sdk | tr -d '\r')"
+if (( api == 35 )); then
+  # Android 15 calls a wrong part a match, so the app must not use its answer. If this ever
+  # starts to pass every case, the limit in ApkInspector can be changed.
+  grep -Fxq "PART_SIGNERS: API35 mixed FOLDER ACCEPTED FILES NOT_OFFERED" <<<"$result"
+  echo "PART_SIGNERS: API35 answers wrongly, as expected, so the app doesn't use it"
+  exit
+fi
 if (( api < 30 )); then
   # These versions can't read a folder, so the app must say that it didn't compare the parts.
   [[ "$(grep -c ' FOLDER UNREADABLE FILES NOT_OFFERED$' <<<"$result")" == 7 ]]

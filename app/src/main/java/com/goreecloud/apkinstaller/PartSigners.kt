@@ -32,7 +32,7 @@ internal fun compareVerifiedSigners(main: VerifiedFile, others: Map<String, Veri
 internal enum class SetCheck { ACCEPTED, REFUSED, UNREADABLE }
 
 /**
- * Android 11 to 15: ask about all parts at once. Only when Android refuses them, ask about
+ * Android 11 to 14: ask about all parts at once. Only when Android refuses them, ask about
  * each one with the main part to find which it is. [keepGoing] limits the time spent on that.
  */
 internal fun compareSetSigners(members: List<String>, keepGoing: () -> Boolean, check: (List<String>) -> SetCheck): PartSignerReview {

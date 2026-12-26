@@ -28,11 +28,11 @@ class PartSignersDeviceTest {
         try {
             val review = requireNotNull(p.partSigners) { name }
             val signers = p.plan!!.parts.filter { it.kind != PartKind.BASE }.associate { it.descriptor.splitName to review.of(it.member) }
-            // Android 8 to 10 give no answer. Saying "same signer" there would be a guess.
-            val known = Build.VERSION.SDK_INT >= 30
+            // Android 8 to 10 and 15 give no usable answer. Saying "same signer" there would be a guess.
+            val known = Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT != 35
             assertEquals(name, if (known) expected.toMap() else expected.associate { it.first to PartSigner.UNKNOWN }, signers)
             assertEquals(name, known && expected.any { it.second.wrong }, review.refused)
-            if (known) more(p)
+            if (known) more(p) else assertEquals(FindingLevel.NOTE, partSignerFinding(review, p.plan)!!.level)
             assertTrue("Links removed: $name", File(context.cacheDir, "apk-stage").listFiles().orEmpty().none { it.name.startsWith("signers-") })
             assertTrue("Staged files kept: $name", p.parts.all { it.file.length() == it.receipt.size })
         } finally { p.discard() }

@@ -204,9 +204,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The versions on each side of a change in how Android answers. Versions 28 and 31 to 34
+        # The versions on each side of a change in how Android answers. Versions 28 and 31 to 33
         # gave the same answers as their neighbors in run 51780728318 (December 25, 2026).
-        api: [26, 29, 30, 35, 36]
+        api: [26, 29, 30, 34, 35, 36]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

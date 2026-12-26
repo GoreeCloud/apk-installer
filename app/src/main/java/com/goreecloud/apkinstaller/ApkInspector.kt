@@ -170,16 +170,16 @@ internal object ApkInspector {
     }
 
     /**
-     * Android 16 and later verify each file by itself and say who signed it. Android 11 to 15
+     * Android 16 and later verify each file by itself and say who signed it. Android 11 to 14
      * read a folder of parts as one app, and accept it only when every part is valid and has
-     * the same signer. Android 16 and later don't check the other parts in a folder, so it
-     * must never be used there: it would call any part a match. Android 8 to 10 can't read a
-     * folder. ci/test_part_signers.sh asks each version, so check it before changing a limit.
+     * the same signer. Android 15 and later also read the folder but skip the other parts, so
+     * it must never be used there: it would call any part a match. Android 8 to 10 can't read
+     * a folder. ci/test_part_signers.sh asks each version, so run it before changing a limit.
      */
     private fun partSigners(pm: PackageManager, base: File, others: List<InstallPart>, dir: File): PartSignerReview {
         if (Build.VERSION.SDK_INT >= 36)
             return compareVerifiedSigners(FileVerifier.verify(base), others.associate { it.member to FileVerifier.verify(it.file) })
-        if (Build.VERSION.SDK_INT < 30)
+        if (Build.VERSION.SDK_INT !in 30..34)
             return PartSignerReview(false, others.associate { it.member to PartSignature(PartSigner.UNKNOWN) })
         val files = others.associate { it.member to it.file }
         val end = SystemClock.elapsedRealtime() + PART_SEARCH_MILLIS
