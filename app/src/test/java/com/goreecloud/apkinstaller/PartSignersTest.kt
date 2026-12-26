@@ -67,6 +67,16 @@ class PartSignersTest {
         assertEquals(FindingLevel.NOTE, partSignerFinding(review(false, PartSigner.UNKNOWN, PartSigner.UNKNOWN), plan)!!.level)
     }
 
+    @Test fun aMatchingMainPartNeverSoftensAWrongPart() {
+        fun titles(parts: Finding?, match: SignerMatch) = reviewFindings(FindingInput(36, 35, VersionRelationship.NEWER,
+            SignerReview(SignerStatus.CONFIRMED, listOf("k"), match = match), AbiMatch.OVERLAP, emptyList(), null, null, parts = parts)).map { it.level }
+        val stop = partSignerFinding(review(true, PartSigner.OTHER, PartSigner.SAME), plan)
+        for (match in listOf(SignerMatch.SAME, SignerMatch.ROTATED)) {
+            assertEquals(listOf(FindingLevel.STOP), titles(stop, match))
+            assertEquals(listOf(FindingLevel.GOOD), titles(null, match))
+        }
+    }
+
     @Test fun choosingAWrongPartRaisesTheFinding() {
         val r = review(true, PartSigner.MISMATCH, PartSigner.MISMATCH)
         assertEquals("2 parts don't match", partSignerFinding(r, PartPlan(listOf(base, x86, arm.copy(selected = true))))!!.title)

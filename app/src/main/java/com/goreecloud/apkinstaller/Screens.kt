@@ -319,15 +319,18 @@ private fun PartsFold(p: PackagePreview, plan: PartPlan, actions: Actions) {
                     val signature = p.partSigners?.parts?.get(part.member)
                     val signer = signature?.signer
                     val notes = listOfNotNull(if (!part.locked) null else if (part.selected) "Needed" else "For other devices",
-                        "Same signer".takeIf { signer == PartSigner.SAME }, "Signer not checked".takeIf { signer == PartSigner.UNKNOWN })
-                    if (notes.isNotEmpty()) Soft(notes.joinToString(", "), style = MaterialTheme.typography.bodySmall)
+                        "same signer".takeIf { signer == PartSigner.SAME }, "signer not checked".takeIf { signer == PartSigner.UNKNOWN })
+                    if (notes.isNotEmpty()) Soft(notes.joinToString(", ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall)
                     if (signer?.wrong == true) {
                         Text(when (signer) {
                             PartSigner.OTHER -> "Signed by someone else"
                             PartSigner.BROKEN -> "Signature isn't valid"
                             else -> "Doesn't match the main app"
                         }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        signature.certificates.forEach { Print(it) }
+                        if (signature.certificates.isNotEmpty()) Column(Modifier.padding(top = 6.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Soft("Signer fingerprint", style = MaterialTheme.typography.bodySmall)
+                            signature.certificates.forEach { Print(it) }
+                        }
                     }
                 }
                 Soft(Formatter.formatFileSize(context, size), style = MaterialTheme.typography.bodySmall)

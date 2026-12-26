@@ -139,6 +139,6 @@ class ScreenshotsTest {
             } finally { shell("wm size reset"); shell("wm density reset"); SystemClock.sleep(2500) }
         }
         assertTrue("An app row must open from accessibility tools: " + rowProblem, rowProblem == null)
-        assertEquals(28, dir.listFiles().orEmpty().size)
+        assertEquals(33, dir.listFiles().orEmpty().size)
     }
 }

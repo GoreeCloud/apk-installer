@@ -60,12 +60,14 @@ internal fun reviewFindings(i: FindingInput): List<Finding> {
         SignerStatus.CONFIRMED -> Unit
     }
     i.parts?.let(out::add)
+    // Good news about the main part must not soften a warning about another part.
+    val wrongPart = i.parts?.level == FindingLevel.STOP
     when (i.signer.match) {
         SignerMatch.DIFFERENT -> add(FindingLevel.STOP, "Signed by someone else",
             "The app you have now was signed with a different key. Android refuses this kind of update. If you didn't expect it, don't install the file.")
-        SignerMatch.SAME -> add(FindingLevel.GOOD, "Same signer as the app you have",
+        SignerMatch.SAME -> if (!wrongPart) add(FindingLevel.GOOD, "Same signer as the app you have",
             "This update was signed with the same key as the installed app.")
-        SignerMatch.ROTATED -> add(FindingLevel.GOOD, "Signer changed with proof",
+        SignerMatch.ROTATED -> if (!wrongPart) add(FindingLevel.GOOD, "Signer changed with proof",
             "The new key is linked to the installed app's key, so Android accepts the update.")
         SignerMatch.UNKNOWN -> Unit
     }
